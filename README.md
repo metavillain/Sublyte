@@ -9,7 +9,8 @@ along with on guitar, piano or anything else. Pick a mood, roll the dice, press
 play: the loop repeats for as long as you jam, gently changing on each pass so
 it never feels stuck.
 
-> **⬇️ [Download Sublyte 0.1.0](https://github.com/metavillain/Sublyte/releases/tag/v0.1.0)** for Windows or Mac.
+> **⬇️ [Download Sublyte 0.1.0](https://github.com/metavillain/Sublyte/releases/tag/v0.1.0)** for Windows or Mac
+> · **🎧 [Hear the demos](#-listen)**, one for each mood.
 >
 > **Early days (0.1).** It plays and passes its tests on Windows and Mac. The
 > moods, sounds and controls are first drafts.
@@ -37,6 +38,23 @@ it never feels stuck.
 - **In a DAW** it follows the DAW's tempo and play/stop. MIDI notes play live
   over the loop.
 - Windows (VST3 + app) and Mac (AU + VST3 + app).
+
+## 🎧 Listen
+
+One demo for each mood, straight out of Sublyte 0.1.0: a minute of the loop,
+then stop and the reverb's tail. Nothing added afterwards. (MP3, 1.6 MB each.)
+
+| Mood | Key, tempo | Sounds (chords, drone, arpeggio, melody) |
+|---|---|---|
+| [Calm](https://github.com/metavillain/Sublyte/releases/download/v0.1.0/demo-1-calm.mp3) | D major, 64 BPM | Strings, Cello Drone, Harp, Solo Violin |
+| [Hopeful](https://github.com/metavillain/Sublyte/releases/download/v0.1.0/demo-2-hopeful.mp3) | D mixolydian, 72 BPM | Strings, Cello Drone, Piano, Solo Violin |
+| [Dreamy](https://github.com/metavillain/Sublyte/releases/download/v0.1.0/demo-3-dreamy.mp3) | D lydian, 60 BPM | Glass Pad, Deep Pad, Glass Bells, Violin + Air |
+| [Wistful](https://github.com/metavillain/Sublyte/releases/download/v0.1.0/demo-4-wistful.mp3) | D dorian, 66 BPM | Warm Pad, Cello Drone, Piano, Solo Violin |
+| [Dark](https://github.com/metavillain/Sublyte/releases/download/v0.1.0/demo-5-dark.mp3) | D minor, 58 BPM | Warm Pad, Deep Pad, Biwa, Solo Violin |
+| [Floating](https://github.com/metavillain/Sublyte/releases/download/v0.1.0/demo-6-floating.mp3) | D major, 56 BPM | Glass Pad, Sub Hum, Glass Bells, Violin + Air |
+| [Nocturne](https://github.com/metavillain/Sublyte/releases/download/v0.1.0/demo-7-nocturne.mp3) | D minor, 60 BPM | Piano, Deep Pad, Piano, Soft Lead |
+| [Ancient](https://github.com/metavillain/Sublyte/releases/download/v0.1.0/demo-8-ancient.mp3) | D phrygian, 62 BPM | Warm Pad, Cello Drone, Biwa, Biwa |
+| [Glow](https://github.com/metavillain/Sublyte/releases/download/v0.1.0/demo-9-glow.mp3) | D major, 68 BPM | Strings, Deep Pad, Harp, Violin + Air |
 
 ## ⬇️ Download
 
