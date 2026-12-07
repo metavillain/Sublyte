@@ -10,17 +10,6 @@ idea stays, marked rejected with the reason, so it is not proposed again.
 
 ---
 
-## Phones (Android, iOS)
-
-**From:** the owner, 2026-12-06 ("the layout should fit phones later"); asked
-again 2026-12-07 ("can this be made for android/ios").
-
-**Already fits:** the engine is plain C++ with no desktop dependency; the
-editor scales from one fixed aspect ratio, and the recordings are 4 MB.
-
-**Would need:** BitBuddy's Projucer Android project and AUv3 iOS build, a
-layout pass for a narrow screen, and CI jobs (BitBuddy's `build.yml` has both).
-
 ## A controller knob that sweeps the moods
 
 **From:** Claude, 2026-12-07, while building MIDI learn: each mood button can
