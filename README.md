@@ -47,8 +47,9 @@ it never feels stuck.
 
 ## 🎧 Listen
 
-One demo for each mood, straight out of Sublyte 0.1.0: a minute of the loop,
-then stop and the reverb's tail. Nothing added afterwards. (MP3, 1.6 MB each.)
+One demo for each mood, straight out of Sublyte: a minute of the loop, then
+stop and the reverb's tail. Nothing added afterwards. (MP3, 1.6 MB each.)
+Rendered with 0.1.0; 0.2.0 renders every one of them bit for bit the same.
 
 | Mood | Key, tempo | Sounds (chords, drone, arpeggio, melody) |
 |---|---|---|
