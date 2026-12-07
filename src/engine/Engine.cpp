@@ -74,6 +74,7 @@ void Engine::prepare (double sampleRate, int maxBlockSize)
     status.chord = -1;
     status.playing = false;
     status.pass = -1;
+    for (auto& level : status.layerLevel) level = 0.0f;
 }
 
 void Engine::setLoop (const Loop& l)
@@ -466,6 +467,7 @@ void Engine::processChunk (float* L, float* R, int n, const Transport& t, const 
     const float vol = std::clamp (params.volume, 0.0f, 1.0f);
     masterGain.target = vol * vol * 1.5f;
 
+    float layerPeak[numLayers] = {};
     for (int i = 0; i < n; ++i)
     {
         float dl = 0.0f, dr = 0.0f, sl = 0.0f, srr = 0.0f;
@@ -473,6 +475,7 @@ void Engine::processChunk (float* L, float* R, int n, const Transport& t, const 
         {
             const float g = layerGain[l].next();
             const float bl = busL[l][(size_t) i] * g, br = busR[l][(size_t) i] * g;
+            layerPeak[l] = std::max (layerPeak[l], std::max (std::abs (bl), std::abs (br)));
             dl += bl;
             dr += br;
             sl += bl * layerSound[l].send;
@@ -489,6 +492,8 @@ void Engine::processChunk (float* L, float* R, int n, const Transport& t, const 
         sendL[(size_t) i] = sl;
         sendR[(size_t) i] = srr;
     }
+
+    for (int l = 0; l < numLayers; ++l) status.layerLevel[l].store (layerPeak[l], std::memory_order_relaxed);
 
     reverb.process (sendL.data(), sendR.data(), wetL.data(), wetR.data(), n);
 

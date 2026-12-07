@@ -121,6 +121,16 @@ or piano):
 - while playing, the next chord glows softly during the last beat before it
   arrives.
 
+## Fuller layer cards: decided by Claude 2026-12-06
+
+The owner: "make the layer cards less empty". What fills them was chosen by
+Claude, cheap to overrule:
+
+- **Real / Synth** and **Tone** as quick knobs on every card: the two settings
+  that change a layer's sound most, the same ones as on the fine-tune page;
+- the layer's coloured dot **glows with what the layer is playing**;
+- on the Arpeggio card, the speed menu and Fine-tune share the bottom row.
+
 ## Look: SETTLED 2026-12-06
 
 **Soft dark, night calm**: deep blue / charcoal with a soft glow, easy on the

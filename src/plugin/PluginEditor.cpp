@@ -210,6 +210,20 @@ LayerCard::LayerCard (SublyteProcessor& p, int l, std::function<void (int)> onFi
     styleLabel (levelLabel, "Volume");
     addAndMakeVisible (levelLabel);
 
+    // quick knobs: the two settings that change a layer's sound the most
+    for (auto [knob, label, attachment, param, text, helpText] :
+         { std::tuple { &blend, &blendLabel, &blendAttachment, "blend", "Real / Synth", knobHelp[0] },
+           std::tuple { &tone, &toneLabel, &toneAttachment, "tone", "Tone", knobHelp[1] } })
+    {
+        styleKnob (*knob, colour, true);
+        addAndMakeVisible (*knob);
+        *attachment = std::make_unique<SliderAttachment> (p.apvts, ids::layerParam (l, param), *knob);
+        setHelp (*knob, helpText);
+        styleLabel (*label, text, theme::dim, juce::Justification::centred);
+        label->setFont (theme::font (13.0f));
+        addAndMakeVisible (*label);
+    }
+
     if (l == sub::arpLayer)
     {
         speed.addItemList (ids::arpRateChoices, 1);
@@ -233,34 +247,75 @@ void LayerCard::paint (juce::Graphics& g)
     g.setColour (onSwitch.getToggleState() ? colour.withAlpha (0.45f) : theme::edge);
     g.drawRoundedRectangle (b, 14.0f, 1.2f);
 
-    const auto head = b.reduced (14.0f, 10.0f).removeFromTop (24.0f);
-    g.setColour (onSwitch.getToggleState() ? colour : theme::faint);
-    g.fillEllipse (head.getX(), head.getCentreY() - 5.0f, 10.0f, 10.0f);
+    const auto head = b.reduced (14.0f * k, 10.0f * k).removeFromTop (24.0f * k);
+    const float dotR = 5.0f * k;
+    const juce::Point<float> dot (head.getX() + dotR, head.getCentreY());
+    if (onSwitch.getToggleState() && glow > 0.01f)
+        for (int i = 3; i >= 1; --i)   // a soft halo that breathes with the layer
+        {
+            const float r = dotR + glow * 3.5f * k * (float) i;
+            g.setColour (colour.withAlpha (0.16f * glow));
+            g.fillEllipse (dot.x - r, dot.y - r, r * 2.0f, r * 2.0f);
+        }
+    g.setColour (onSwitch.getToggleState() ? colour.interpolatedWith (juce::Colours::white, 0.35f * glow) : theme::faint);
+    g.fillEllipse (dot.x - dotR, dot.y - dotR, dotR * 2.0f, dotR * 2.0f);
     g.setColour (onSwitch.getToggleState() ? theme::text : theme::dim);
-    g.setFont (theme::font (17.0f, true));
-    g.drawText (sub::layerName (layer), head.withTrimmedLeft (18.0f), juce::Justification::centredLeft);
+    g.setFont (theme::font (17.0f * k, true));
+    // the name stops short of the padlock
+    g.drawFittedText (sub::layerName (layer),
+                      head.withTrimmedLeft (18.0f * k).withRight ((float) lock.getX() - 4.0f).toNearestInt(),
+                      juce::Justification::centredLeft, 1, 0.8f);
 }
 
 void LayerCard::resized()
 {
-    auto b = getLocalBounds().reduced (19, 15);
-    auto head = b.removeFromTop (24);
-    onSwitch.setBounds (head.removeFromRight (48));
-    head.removeFromRight (4);
-    lock.setBounds (head.removeFromRight (26));
-    b.removeFromTop (12);
-    sound.setBounds (b.removeFromTop (32));
-    b.removeFromTop (10);
-    auto row = b.removeFromTop (26);
-    levelLabel.setBounds (row.removeFromLeft (58));
+    // everything scales with the card, which scales with the window
+    k = juce::jlimit (0.6f, 1.8f, (float) getHeight() / 232.0f);
+    auto s = [this] (float v) { return juce::roundToInt (v * k); };
+    auto b = getLocalBounds().reduced (s (19), s (15));
+    auto head = b.removeFromTop (s (24));
+    onSwitch.setBounds (head.removeFromRight (s (48)));
+    head.removeFromRight (s (4));
+    lock.setBounds (head.removeFromRight (s (26)));
+    b.removeFromTop (s (12));
+    sound.setBounds (b.removeFromTop (s (32)));
+    b.removeFromTop (s (10));
+    auto row = b.removeFromTop (s (26));
+    levelLabel.setBounds (row.removeFromLeft (s (58)));
+    levelLabel.setFont (theme::font (15.0f * k));
     level.setBounds (row);
-    b.removeFromTop (8);
-    fineTune.setBounds (b.removeFromBottom (30));
+    b.removeFromTop (s (6));
+    auto bottom = b.removeFromBottom (s (30));
     if (layer == sub::arpLayer)
     {
-        b.removeFromBottom (8);
-        speed.setBounds (b.removeFromBottom (30));
+        // speed and fine-tune share the bottom row, so the knobs fit here too
+        speed.setBounds (bottom.removeFromLeft ((bottom.getWidth() - s (6)) / 2));
+        bottom.removeFromLeft (s (6));
     }
+    fineTune.setBounds (bottom);
+    b.removeFromBottom (s (6));
+
+    // the quick knobs fill what is left, each with its name underneath
+    const int labelH = s (16);
+    blendLabel.setFont (theme::font (13.0f * k));
+    toneLabel.setFont (theme::font (13.0f * k));
+    const int knobSize = juce::jlimit (16, s (56), juce::jmin (b.getHeight() - labelH, b.getWidth() / 2 - s (12)));
+    const int groupY = b.getY() + (b.getHeight() - knobSize - labelH) / 2;
+    const int cellW = b.getWidth() / 2;
+    for (auto [knob, label, i] : { std::tuple { &blend, &blendLabel, 0 }, std::tuple { &tone, &toneLabel, 1 } })
+    {
+        const int x = b.getX() + i * cellW;
+        knob->setBounds (x + (cellW - knobSize) / 2, groupY, knobSize, knobSize);
+        label->setBounds (x, groupY + knobSize, cellW, labelH);
+    }
+}
+
+void LayerCard::setLevel (float peak)
+{
+    // peak to 0..1 over a 42 dB range; rises at once, falls gently
+    const float db = 20.0f * std::log10 (std::max (peak, 1.0e-6f));
+    const float target = juce::jlimit (0.0f, 1.0f, (db + 48.0f) / 42.0f);
+    glow = std::max (target, glow * 0.88f);
 }
 
 // ---------------------------------------------------------------------------
@@ -607,7 +662,11 @@ void SublyteEditor::timerCallback()
         dawLabel.setVisible (host);
     }
     playButton.setToggleState (proc.isOwnTransportPlaying(), juce::dontSendNotification);
-    for (auto& card : layerCards) card->repaint();
+    for (int l = 0; l < sub::numLayers; ++l)
+    {
+        layerCards[l]->setLevel (st.layerLevel[l].load (std::memory_order_relaxed));
+        layerCards[l]->repaint();
+    }
 }
 
 void SublyteEditor::paint (juce::Graphics& g)

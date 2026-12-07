@@ -61,20 +61,25 @@ public:
     LayerCard (SublyteProcessor&, int layer, std::function<void (int)> onFineTune);
     void paint (juce::Graphics&) override;
     void resized() override;
+    // How loud the layer is right now (its peak); the dot glows with it.
+    void setLevel (float peak);
 
     juce::ToggleButton onSwitch;
     LockButton lock;
     juce::ComboBox sound, speed;
     juce::Slider level;
+    juce::Slider blend, tone;   // quick knobs: the same settings as on the fine-tune page
     juce::TextButton fineTune { "Fine-tune" };
 
 private:
     SublyteProcessor& proc;
     int layer;
-    juce::Label levelLabel;
+    float glow = 0.0f;
+    float k = 1.0f;   // the card's size relative to its design size (232 px tall)
+    juce::Label levelLabel, blendLabel, toneLabel;
     std::unique_ptr<ButtonAttachment> onAttachment;
     std::unique_ptr<ComboAttachment> soundAttachment, speedAttachment;
-    std::unique_ptr<SliderAttachment> levelAttachment;
+    std::unique_ptr<SliderAttachment> levelAttachment, blendAttachment, toneAttachment;
 };
 
 // The "build it from scratch" page for one layer: PLACEHOLDER controls

@@ -59,6 +59,7 @@ struct EngineStatus
     std::atomic<int64_t> pass { -1 };
     std::atomic<bool> playing { false };
     std::atomic<float> peak { 0.0f };
+    std::atomic<float> layerLevel[numLayers] {};   // each layer's peak in the last block, after its volume (the UI's glow)
 };
 
 class Engine

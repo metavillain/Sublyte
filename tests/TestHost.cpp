@@ -941,7 +941,10 @@ int snapshots (const File& dir)
     shoot (*editor, "ui-main.png");
     ed->openFineTune (sub::arpLayer);
     shoot (*editor, "ui-fine-tune.png");
+    ed->closeFineTune();
     editor->setSize (860, 550);
+    ed->refresh();
+    shoot (*editor, "ui-small-main.png");
     ed->openFineTune (sub::chordsLayer);
     shoot (*editor, "ui-small-fine-tune.png");
     editor.reset();

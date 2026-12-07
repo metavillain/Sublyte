@@ -30,7 +30,8 @@ Unzip it and open **READ ME FIRST.txt**. The short version:
   Wistful or Dark, in any key. 2 to 8 chords, 1, 2 or 4 bars each; click a
   chord to change it.
 - **Four layers**: soft chords, a low drone, a slow arpeggio and a floating
-  violin melody, each with its own switch, sound and volume.
+  violin melody, each with its own switch, sound, volume, and quick
+  Real / Synth and Tone knobs; each layer's light glows as it plays.
 - **Real recordings blended with synthesis**: string section, solo violin,
   harp and upright piano, with pads, plucks, bells and a modelled *biwa*.
 - **Locks and Back**: keep the chords or any sound while you roll the rest;
