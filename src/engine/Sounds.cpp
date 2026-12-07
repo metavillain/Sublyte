@@ -1,10 +1,12 @@
 #include "Sounds.h"
 
 #include "LoopGen.h"
+#include "Rng.h"
 #include "SampleSet.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace sub
 {
@@ -111,5 +113,22 @@ SoundSettings resolve (int layer, int presetIndex, const Knobs& k)
     s.gain = p.gain;
     s.octave = std::clamp (k.octave, -2, 2);
     return s;
+}
+
+bool diceCanPick (int layer, int presetIndex)
+{
+    if (presetIndex < 0 || presetIndex >= numPresets (layer)) return false;
+    return std::strcmp (preset (layer, presetIndex).name, "Blank Synth") != 0;
+}
+
+int rollSound (int layer, int current, uint32_t seed)
+{
+    int candidates[32];
+    int n = 0;
+    for (int p = 0; p < numPresets (layer) && n < 32; ++p)
+        if (p != current && diceCanPick (layer, p)) candidates[n++] = p;
+    if (n == 0) return current;
+    Rng r (mixSeed (seed, 0x534f554e44ull, (uint64_t) layer));   // "SOUND"
+    return candidates[r.below (n)];
 }
 } // namespace sub

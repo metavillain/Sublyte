@@ -14,9 +14,12 @@ it never feels stuck.
 
 ## What it does
 
-- **Roll a chord loop** from a mood (Calm, Hopeful, Dreamy, Wistful, Dark); the
-  key is shown and can be changed. 2 to 8 chords, 1, 2 or 4 bars each. Click any
-  chord to change it.
+- **Roll a chord loop and its sounds** from a mood (Calm, Hopeful, Dreamy,
+  Wistful, Dark); the key is shown and can be changed. 2 to 8 chords, 1, 2 or 4
+  bars each. Click any chord to change it. **Lock** the chords or any layer's
+  sound to keep it while you roll the rest, and **Back** undoes a roll.
+- **Made for playing along**: every chord shows its notes, the scale's notes
+  are listed for soloing, and the next chord glows just before it arrives.
 - **Four layers**, each with its own switch, sound and volume: the chords, a
   low drone, a slow arpeggio, and a floating violin melody.
 - **Real recordings blended with synthesis**: string section, solo violin,

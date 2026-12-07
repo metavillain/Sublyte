@@ -50,12 +50,14 @@ const char* knobHelp[FineTunePanel::numKnobs] = {
 } // namespace
 
 // ---------------------------------------------------------------------------
-void ChordCard::set (const juce::String& n, bool a, float p)
+void ChordCard::set (const juce::String& n, const juce::String& t, bool a, float p, bool u)
 {
-    if (n == name && a == active && (! a || std::abs (p - progress) < 0.002f)) return;
+    if (n == name && t == notes && a == active && u == upcoming && (! a || std::abs (p - progress) < 0.002f)) return;
     name = n;
+    notes = t;
     active = a;
     progress = p;
+    upcoming = u;
     repaint();
 }
 
@@ -71,12 +73,21 @@ void ChordCard::paint (juce::Graphics& g)
         }
     g.setColour (active ? theme::panelHi : theme::panel.withAlpha (0.85f));
     g.fillRoundedRectangle (b, corner);
-    g.setColour (active ? theme::accent.withAlpha (0.9f) : (isMouseOver() ? theme::accent.withAlpha (0.5f) : theme::edge));
-    g.drawRoundedRectangle (b, corner, active ? 1.6f : 1.1f);
+    g.setColour (active ? theme::accent.withAlpha (0.9f)
+                        : (upcoming ? theme::glow.withAlpha (0.75f)
+                                    : (isMouseOver() ? theme::accent.withAlpha (0.5f) : theme::edge)));
+    g.drawRoundedRectangle (b, corner, active || upcoming ? 1.6f : 1.1f);
 
     g.setColour (active ? theme::text : theme::text.withAlpha (0.85f));
     g.setFont (theme::font (juce::jmin (b.getHeight() * 0.27f, b.getWidth() * 0.22f), active));
-    g.drawFittedText (name, b.reduced (6.0f).toNearestInt().withTrimmedBottom ((int) (b.getHeight() * 0.18f)),
+    g.drawFittedText (name, b.reduced (6.0f).toNearestInt().withTrimmedBottom ((int) (b.getHeight() * 0.22f)),
+                      juce::Justification::centred, 1);
+
+    // the chord's notes, for playing along
+    g.setColour (active ? theme::accent : theme::dim);
+    g.setFont (theme::font (juce::jmin (15.0f, b.getHeight() * 0.11f)));
+    g.drawFittedText (notes, b.reduced (8.0f, 0.0f).toNearestInt().removeFromBottom ((int) (b.getHeight() * 0.36f))
+                                 .withTrimmedBottom ((int) (b.getHeight() * 0.13f)),
                       juce::Justification::centred, 1);
 
     g.setFont (theme::font (12.0f));
@@ -120,6 +131,30 @@ void DiceButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     g.drawText ("Roll", b.withTrimmedLeft (die.getRight() - b.getX() + 4.0f), juce::Justification::centred);
 }
 
+void LockButton::paintButton (juce::Graphics& g, bool highlighted, bool)
+{
+    const bool locked = getToggleState();
+    const auto b = getLocalBounds().toFloat();
+    const float h = juce::jmin (b.getHeight(), b.getWidth()) * 0.72f;
+    const auto body = juce::Rectangle<float> (h * 0.78f, h * 0.52f).withCentre (b.getCentre().translated (0.0f, h * 0.2f));
+    auto colour = locked ? theme::text : theme::faint;
+    if (highlighted) colour = colour.brighter (0.4f);
+    g.setColour (colour);
+    g.fillRoundedRectangle (body, h * 0.08f);
+
+    // the shackle: closed when locked, swung open when not
+    const float r = body.getWidth() * 0.3f;
+    const float cx = body.getCentreX(), top = body.getY();
+    juce::Path shackle;
+    const float lift = locked ? 0.0f : h * 0.14f;
+    shackle.startNewSubPath (cx - r, top);
+    shackle.lineTo (cx - r, top - h * 0.18f - lift);
+    shackle.addCentredArc (cx, top - h * 0.18f - lift, r, r, 0.0f, -juce::MathConstants<float>::halfPi,
+                           juce::MathConstants<float>::halfPi);
+    shackle.lineTo (cx + r, locked ? top : top - h * 0.2f - lift);
+    g.strokePath (shackle, juce::PathStrokeType (h * 0.1f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+
 void PlayButton::paintButton (juce::Graphics& g, bool highlighted, bool)
 {
     const auto b = getLocalBounds().toFloat().reduced (2.0f);
@@ -146,7 +181,7 @@ void PlayButton::paintButton (juce::Graphics& g, bool highlighted, bool)
 }
 
 // ---------------------------------------------------------------------------
-LayerCard::LayerCard (SublyteProcessor& p, int l, std::function<void (int)> onFineTune) : layer (l)
+LayerCard::LayerCard (SublyteProcessor& p, int l, std::function<void (int)> onFineTune) : proc (p), layer (l)
 {
     const auto colour = theme::layerColour (l);
     const juce::String name = sub::layerName (l);
@@ -155,6 +190,11 @@ LayerCard::LayerCard (SublyteProcessor& p, int l, std::function<void (int)> onFi
     addAndMakeVisible (onSwitch);
     onAttachment = std::make_unique<ButtonAttachment> (p.apvts, ids::layerParam (l, "on"), onSwitch);
     setHelp (onSwitch, "Turn the " + name.toLowerCase() + " on or off.");
+
+    lock.setToggleState (p.isLocked (l), juce::dontSendNotification);
+    lock.onClick = [this] { proc.setLocked (layer, lock.getToggleState()); };
+    addAndMakeVisible (lock);
+    setHelp (lock, "Lock the " + name.toLowerCase() + " sound: the dice keep it, with your fine-tuning.");
 
     for (int i = 0; i < sub::numPresets (l); ++i) sound.addItem (sub::preset (l, i).name, i + 1);
     addAndMakeVisible (sound);
@@ -206,6 +246,8 @@ void LayerCard::resized()
     auto b = getLocalBounds().reduced (19, 15);
     auto head = b.removeFromTop (24);
     onSwitch.setBounds (head.removeFromRight (48));
+    head.removeFromRight (4);
+    lock.setBounds (head.removeFromRight (26));
     b.removeFromTop (12);
     sound.setBounds (b.removeFromTop (32));
     b.removeFromTop (10);
@@ -397,8 +439,16 @@ SublyteEditor::SublyteEditor (SublyteProcessor& p)
     }
 
     dice.onClick = [this] { proc.rollDice(); };
-    setHelp (dice, "Roll a new chord loop in this mood and key.");
+    setHelp (dice, "Roll new chords and new sounds. Locked ones stay as they are.");
     addAndMakeVisible (dice);
+    chordLock.onClick = [this] { proc.setLocked (SublyteProcessor::chordsLock, chordLock.getToggleState()); };
+    setHelp (chordLock, "Lock the chords: the dice keep them and roll only the sounds.");
+    addAndMakeVisible (chordLock);
+    backButton.onClick = [this] { proc.goBack(); };
+    setHelp (backButton, "Back: undo the last roll.");
+    addAndMakeVisible (backButton);
+    styleLabel (scaleNotes, "", theme::dim, juce::Justification::centred);
+    addAndMakeVisible (scaleNotes);
 
     variation.setSliderStyle (juce::Slider::LinearHorizontal);
     variation.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
@@ -514,11 +564,29 @@ void SublyteEditor::timerCallback()
     const auto& st = proc.status();
     const int active = st.chord.load();
     const float progress = st.chordProgress.load();
+    // the next chord glows during the last beat of this one
+    const double beatsPerChord = loop.barsPerChord * 4.0;
+    const int upcoming = active >= 0 && progress >= (float) (1.0 - 1.0 / beatsPerChord) ? (active + 1) % loop.numChords : -1;
     for (int i = 0; i < sub::maxChords; ++i)
     {
         cards[i].setVisible (i < loop.numChords);
-        cards[i].set (sub::chordName (loop, loop.chords[(size_t) i]), i == active, progress);
+        const auto& chord = loop.chords[(size_t) i];
+        int tones[5];
+        const int nt = sub::chordTones (loop, chord, tones);
+        juce::StringArray notes;
+        for (int t = 0; t < nt; ++t) notes.addIfNotAlreadyThere (sub::noteName (loop, (loop.key + tones[t]) % 12));
+        cards[i].set (sub::chordName (loop, chord), notes.joinIntoString ("  "), i == active, progress,
+                      i == upcoming && upcoming != active);
     }
+    juce::StringArray scaleNames;
+    for (int pc = 0; pc < 12; ++pc)
+        if (const int n = (loop.key + pc) % 12; sub::inScale (loop, n)) scaleNames.add (sub::noteName (loop, n));
+    scaleNotes.setText ("Notes in " + juce::String (sub::keyName (loop)) + ":   " + scaleNames.joinIntoString ("   "),
+                        juce::dontSendNotification);
+    chordLock.setToggleState (proc.isLocked (SublyteProcessor::chordsLock), juce::dontSendNotification);
+    for (int l = 0; l < sub::numLayers; ++l)
+        layerCards[l]->lock.setToggleState (proc.isLocked (l), juce::dontSendNotification);
+    backButton.setEnabled (proc.canGoBack());
     if (loop.numChords != lastChordCount)
     {
         lastChordCount = loop.numChords;
@@ -624,9 +692,17 @@ void SublyteEditor::resized()
     auto right = controls.removeFromRight (s (310));
     variationLabel.setBounds (right.removeFromLeft (s (80)));
     variation.setBounds (right.reduced (0, s (6)));
-    dice.setBounds (controls.withSizeKeepingCentre (s (150), s (42)));
+    // centre: [lock] (Roll) [Back]
+    auto centre = controls.withSizeKeepingCentre (s (30 + 8 + 150 + 8 + 74), controls.getHeight());
+    chordLock.setBounds (centre.removeFromLeft (s (30)).withSizeKeepingCentre (s (30), s (30)));
+    centre.removeFromLeft (s (8));
+    dice.setBounds (centre.removeFromLeft (s (150)).withSizeKeepingCentre (s (150), s (42)));
+    centre.removeFromLeft (s (8));
+    backButton.setBounds (centre.withSizeKeepingCentre (s (74), s (32)));
 
-    area.removeFromTop (s (14));
+    // the notes of the scale, for soloing over the loop
+    scaleNotes.setBounds (area.removeFromTop (s (30)));
+    scaleNotes.setFont (theme::font (15.0f * scale));
     auto footer = area.removeFromBottom (s (86));
     auto layers = area;
     const int lw = layers.getWidth() / sub::numLayers;

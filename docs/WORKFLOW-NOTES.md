@@ -24,6 +24,7 @@ work.
 | Synths | in tune (saw 8, pluck 12, biwa 35, bell 5 cents; the bell by its loudest partial, an octave below to three above); recording and synth partner within 10 dB |
 | Engine | sensible level, never above full scale, silence and no hanging voices after stop, chords change on the DAW's beat at 120 and 60 BPM, mid-loop start chases the right chord, the drone is one voice across passes, MIDI plays and releases, a second run after prepare is bit-identical |
 | Saving | a rolled loop with an edited chord re-opens as the same loop (in-process) |
+| Rolling sounds | never Blank Synth, never the same sound, deterministic, every finished sound reachable; unlocked layers change and arrive as made; locked layers keep sound and tweaks; locked chords stay; Back restores chords, sounds and knobs, 20 deep; all locked = no change; locks saved |
 | The real VST3 | loads, named Sublyte, instrument with MIDI, silent when the DAW is stopped, plays when it plays, fades to silence, a saved project re-opens sounding the same |
 
 Not automated: taste and balance, real-DAW behaviour, how the keyboard feels.

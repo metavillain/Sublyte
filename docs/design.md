@@ -53,7 +53,7 @@ then build.
 | 12 | Which ready-made sounds (presets) ship, and what is each called? | The preset list (placeholders built) |
 | 13 | What does the "build it from scratch" page let you change? | The deep sound editor (placeholder controls built) |
 | 14 | dimhaus *Afterimage*: a link? It could not be found online. | Nothing; it would sharpen the sound target |
-| 15 | What do the dice roll: only the chords (as built), or also the sounds, the tempo, which layers play? | The "random generators" beyond chords |
+| 15 | Should the dice also roll the tempo, or which layers play? (Sounds: answered, see `rules.md` § The dice roll the sounds too.) | More random generators |
 
 ### Answered
 

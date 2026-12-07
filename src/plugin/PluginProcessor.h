@@ -42,9 +42,20 @@ public:
     // The loop: the mood, key and lengths are parameters; the chords and the
     // roll are saved with the project. Message thread writes, audio thread reads.
     sub::Loop currentLoop() const;
-    void rollDice();
-    void rollDiceWithSeed (uint32_t seed);
+    void rollDiceWithSeed (uint32_t seed);   // the chords only (a new Sublyte's first loop)
     void setChord (int index, sub::Chord chord);
+
+    // rules.md "The dice roll the sounds too". Message thread only.
+    // A roll changes the chords and every unlocked layer's sound (which then
+    // arrives as made: its fine-tune goes back to the middle). Back undoes rolls.
+    void rollDice();                         // a random roll
+    void rollWithSeed (uint32_t seed);       // the same, for a given roll (tests)
+    bool canGoBack() const { return ! history.empty(); }
+    void goBack();
+    static constexpr int chordsLock = sub::numLayers;   // locks 0..3 are the layers' sounds
+    bool isLocked (int what) const { return what >= 0 && what <= chordsLock && locks[(size_t) what].load(); }
+    void setLocked (int what, bool locked) { if (what >= 0 && what <= chordsLock) locks[(size_t) what] = locked; }
+    static constexpr int maxHistory = 20;
 
     // rules.md "In a DAW": the DAW's play button and tempo drive the loop. The
     // standalone app (or a host that gives no position) uses Sublyte's own.
@@ -59,11 +70,25 @@ private:
     static uint8_t pack (sub::Chord c) { return (uint8_t) ((c.degree & 7) | ((uint8_t) c.shape << 4)); }
     static sub::Chord unpack (uint8_t v) { return { (uint8_t) (v & 7), (sub::Shape) std::min (v >> 4, (int) sub::Shape::count - 1) }; }
     void storeLoop (const sub::Loop& loop);
-    float value (const juce::String& id) const;
+    float plain (const juce::String& id) const;
+    void setPlain (const juce::String& id, float value);
+
+    // What a roll can change, so Back can put it back.
+    struct Snapshot
+    {
+        std::array<uint8_t, sub::maxChords> chords {};
+        uint32_t seed = 1;
+        float sound[sub::numLayers] {}, octave[sub::numLayers] {};
+        float knobs[sub::numLayers][9] {};
+    };
+    Snapshot snapshot() const;
+    void restore (const Snapshot&);
 
     sub::Engine engine;
     std::array<std::atomic<uint8_t>, sub::maxChords> chordSlots;
     std::atomic<uint32_t> seed { 1 };
+    std::array<std::atomic<bool>, sub::numLayers + 1> locks {};
+    std::vector<Snapshot> history;
 
     std::atomic<bool> ownPlaying { false }, restartOwn { false }, hostTransport { false };
     double ownBeat = 0.0;

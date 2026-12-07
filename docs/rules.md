@@ -91,6 +91,36 @@ Near miss: platforms and sharing were asked as one option ("Win + Mac,
 public"), which is two decisions in one answer. Both are recorded; if either
 changes, change only that section.
 
+## The dice roll the sounds too: SETTLED 2026-12-06
+
+The owner: "make the dice roll the sounds too". Answers design.md #15 for
+sounds; tempo and which layers play are not rolled.
+
+The details below were **decided by Claude** on the owner's instruction "add
+features that will improve the user experience" (2026-12-06), after the owner
+skipped the questions about them. Each is cheap to overrule:
+
+- **Locks.** Each layer card has a lock, and the chord row has one. Roll
+  changes the chords and the sound of every unlocked layer. Locked = kept.
+- **Never Blank Synth.** It is the starting point for building a sound by
+  hand, so only finished sounds are rolled, and never the sound already there.
+- **A rolled sound arrives as made**: that layer's fine-tune knobs and octave
+  go back to the middle. To keep tweaks, lock the layer.
+- **No mood leaning**: every allowed sound is equally likely in every mood.
+- **Back** undoes a roll (chords, sounds and the knobs a roll reset), up to 20
+  steps. Edits made by hand are not part of it.
+- Locks are saved with the project; the Back history is not.
+
+## Help while jamming: decided by Claude 2026-12-06
+
+On the same instruction, to serve the premise (jamming over the loop on guitar
+or piano):
+
+- each chord card shows the chord's notes under its name;
+- the notes of the scale are shown under the loop, for soloing;
+- while playing, the next chord glows softly during the last beat before it
+  arrives.
+
 ## Look: SETTLED 2026-12-06
 
 **Soft dark, night calm**: deep blue / charcoal with a soft glow, easy on the

@@ -16,6 +16,8 @@
 #include "../src/engine/Engine.h"
 #include "../src/engine/Rng.h"
 #include "../src/engine/Theory.h"
+#include "../src/engine/Sounds.h"
+#include "../src/plugin/Parameters.h"
 #include "../src/plugin/PluginEditor.h"
 #include "../src/plugin/PluginProcessor.h"
 #include "../src/plugin/SampleBank.h"
@@ -609,6 +611,118 @@ void testSavedLoop()
     check (la == lb, "a rolled and edited loop re-opens the same", na.joinIntoString (" ") + " / " + nb.joinIntoString (" "));
 }
 
+// rules.md "The dice roll the sounds too": locks, Back, never Blank Synth.
+float plainOf (SublyteProcessor& p, const String& id) { return p.apvts.getRawParameterValue (id)->load(); }
+
+void setPlainOf (SublyteProcessor& p, const String& id, float v)
+{
+    auto* param = p.apvts.getParameter (id);
+    param->setValueNotifyingHost (param->convertTo0to1 (v));
+}
+
+void testDice()
+{
+    section ("The dice and the sounds");
+
+    // the picker itself
+    int blank = 0, same = 0, unstable = 0, unreached = 0;
+    for (int l = 0; l < sub::numLayers; ++l)
+        for (int current = 0; current < sub::numPresets (l); ++current)
+        {
+            std::vector<int> seen ((size_t) sub::numPresets (l), 0);
+            for (uint32_t seed = 1; seed <= 300; ++seed)
+            {
+                const int s = sub::rollSound (l, current, seed);
+                if (! sub::diceCanPick (l, s)) ++blank;
+                if (s == current) ++same;
+                if (s != sub::rollSound (l, current, seed)) ++unstable;
+                seen[(size_t) s]++;
+            }
+            for (int p = 0; p < sub::numPresets (l); ++p)
+                if (p != current && sub::diceCanPick (l, p) && seen[(size_t) p] == 0) ++unreached;
+        }
+    check (blank == 0, "the dice never pick Blank Synth", String (blank));
+    check (same == 0, "a rolled sound is always a different sound", String (same));
+    check (unstable == 0 && unreached == 0, "the same roll picks the same sound, and every finished sound can come up",
+           String (unstable) + " unstable, " + String (unreached) + " never picked");
+
+    auto layerSounds = [] (SublyteProcessor& p)
+    {
+        StringArray s;
+        for (int l = 0; l < sub::numLayers; ++l) s.add (String ((int) plainOf (p, ids::layerParam (l, "sound"))));
+        return s.joinIntoString (",");
+    };
+
+    // a roll changes chords and unlocked sounds; a locked layer keeps its sound and tweaks
+    {
+        auto p = std::make_unique<SublyteProcessor>();
+        p->setLocked (sub::arpLayer, true);
+        setPlainOf (*p, ids::layerParam (sub::arpLayer, "tone"), 0.8f);
+        setPlainOf (*p, ids::layerParam (sub::chordsLayer, "tone"), 0.9f);
+        setPlainOf (*p, ids::layerParam (sub::chordsLayer, "octave"), 1.0f);
+        const auto before = p->currentLoop();
+        const auto arpSound = plainOf (*p, ids::layerParam (sub::arpLayer, "sound"));
+        p->rollWithSeed (77);
+        int changed = 0;
+        for (int l : { sub::chordsLayer, sub::droneLayer, sub::melodyLayer })
+            changed += plainOf (*p, ids::layerParam (l, "sound")) != 0.0f ? 1 : 0;   // all start on sound 0
+        check (changed == 3, "a roll gives every unlocked layer a new sound", layerSounds (*p));
+        check (p->currentLoop().chords != before.chords, "... and new chords");
+        check (plainOf (*p, ids::layerParam (sub::arpLayer, "sound")) == arpSound
+                   && std::abs (plainOf (*p, ids::layerParam (sub::arpLayer, "tone")) - 0.8f) < 1.0e-6f,
+               "a locked layer keeps its sound and its fine-tuning");
+        check (plainOf (*p, ids::layerParam (sub::chordsLayer, "tone")) == 0.5f
+                   && plainOf (*p, ids::layerParam (sub::chordsLayer, "octave")) == 0.0f,
+               "a rolled sound arrives as made (fine-tune back to the middle)");
+    }
+
+    // locked chords stay; Back undoes rolls exactly; everything locked = nothing happens
+    {
+        auto p = std::make_unique<SublyteProcessor>();
+        setPlainOf (*p, ids::layerParam (sub::melodyLayer, "air"), 0.3f);
+        const auto loop0 = p->currentLoop();
+        const auto sounds0 = layerSounds (*p);
+        p->rollWithSeed (5);
+        const auto loop1 = p->currentLoop();
+        p->setLocked (SublyteProcessor::chordsLock, true);
+        p->rollWithSeed (6);
+        check (p->currentLoop() == loop1 && layerSounds (*p) != sounds0, "locked chords stay while the sounds roll",
+               layerSounds (*p));
+        p->goBack();
+        p->goBack();
+        check (p->currentLoop() == loop0 && layerSounds (*p) == sounds0
+                   && std::abs (plainOf (*p, ids::layerParam (sub::melodyLayer, "air")) - 0.3f) < 1.0e-6f
+                   && ! p->canGoBack(),
+               "Back undoes rolls: chords, sounds and fine-tuning as they were");
+
+        for (int l = 0; l <= SublyteProcessor::chordsLock; ++l) p->setLocked (l, true);
+        const auto sounds = layerSounds (*p);
+        p->rollWithSeed (9);
+        check (p->currentLoop() == loop0 && layerSounds (*p) == sounds && ! p->canGoBack(),
+               "with everything locked, a roll changes nothing");
+
+        p->setLocked (SublyteProcessor::chordsLock, false);
+        for (uint32_t s = 100; s < 130; ++s) p->rollWithSeed (s);
+        int steps = 0;
+        while (p->canGoBack()) { p->goBack(); ++steps; }
+        check (steps == SublyteProcessor::maxHistory, "Back remembers the last 20 rolls", String (steps));
+    }
+
+    // locks are saved with the project
+    {
+        auto a = std::make_unique<SublyteProcessor>();
+        a->setLocked (sub::droneLayer, true);
+        a->setLocked (SublyteProcessor::chordsLock, true);
+        MemoryBlock state;
+        a->getStateInformation (state);
+        auto b = std::make_unique<SublyteProcessor>();
+        b->setStateInformation (state.getData(), (int) state.getSize());
+        String got;
+        for (int l = 0; l <= SublyteProcessor::chordsLock; ++l) got << (b->isLocked (l) ? "1" : "0");
+        check (got == "01001", "locks re-open with the project", got);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // the built plugin, loaded like a DAW loads it
 struct TestPlayHead : public AudioPlayHead
@@ -852,6 +966,7 @@ int main (int argc, char* argv[])
         testSynths();
         testEngine();
         testSavedLoop();
+        testDice();
         if (mode == "--test")
         {
             if (arg.isEmpty()) check (false, "--test needs the path of the built plugin");

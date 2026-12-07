@@ -65,4 +65,10 @@ struct SoundSettings
 };
 
 SoundSettings resolve (int layer, int presetIndex, const Knobs& knobs);
+
+// rules.md "The dice roll the sounds too": the dice pick finished sounds only
+// (never Blank Synth) and never the sound already there. Deterministic for a
+// seed. Returns `current` if there is nothing else to pick.
+bool diceCanPick (int layer, int presetIndex);
+int rollSound (int layer, int current, uint32_t seed);
 } // namespace sub

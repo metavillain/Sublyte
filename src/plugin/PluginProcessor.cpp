@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 
+#include "../engine/Sounds.h"
 #include "Parameters.h"
 #include "PluginEditor.h"
 #include "SampleBank.h"
@@ -36,6 +37,7 @@ SublyteProcessor::SublyteProcessor()
     }
 
     for (auto& s : chordSlots) s = 0;
+    for (auto& l : locks) l = false;
     rollDiceWithSeed (firstSeed);
 }
 
@@ -56,9 +58,73 @@ void SublyteProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     ownBeat = 0.0;
 }
 
-float SublyteProcessor::value (const juce::String& id) const
+float SublyteProcessor::plain (const juce::String& id) const
 {
     return apvts.getRawParameterValue (id)->load();
+}
+
+void SublyteProcessor::setPlain (const juce::String& id, float v)
+{
+    if (auto* param = apvts.getParameter (id))
+    {
+        param->beginChangeGesture();
+        param->setValueNotifyingHost (param->convertTo0to1 (v));
+        param->endChangeGesture();
+    }
+}
+
+SublyteProcessor::Snapshot SublyteProcessor::snapshot() const
+{
+    Snapshot s;
+    for (int i = 0; i < sub::maxChords; ++i) s.chords[(size_t) i] = chordSlots[(size_t) i].load();
+    s.seed = seed.load();
+    for (int l = 0; l < sub::numLayers; ++l)
+    {
+        s.sound[l] = plain (ids::layerParam (l, "sound"));
+        s.octave[l] = plain (ids::layerParam (l, "octave"));
+        for (int k = 0; k < 9; ++k) s.knobs[l][k] = plain (ids::layerParam (l, knobNames[k]));
+    }
+    return s;
+}
+
+void SublyteProcessor::restore (const Snapshot& s)
+{
+    for (int i = 0; i < sub::maxChords; ++i) chordSlots[(size_t) i] = s.chords[(size_t) i];
+    seed = s.seed;
+    for (int l = 0; l < sub::numLayers; ++l)
+    {
+        setPlain (ids::layerParam (l, "sound"), s.sound[l]);
+        setPlain (ids::layerParam (l, "octave"), s.octave[l]);
+        for (int k = 0; k < 9; ++k) setPlain (ids::layerParam (l, knobNames[k]), s.knobs[l][k]);
+    }
+}
+
+void SublyteProcessor::rollWithSeed (uint32_t s)
+{
+    bool anything = ! isLocked (chordsLock);
+    for (int l = 0; l < sub::numLayers; ++l) anything = anything || ! isLocked (l);
+    if (! anything) return;
+
+    history.push_back (snapshot());
+    if ((int) history.size() > maxHistory) history.erase (history.begin());
+
+    if (! isLocked (chordsLock)) rollDiceWithSeed (s);
+    for (int l = 0; l < sub::numLayers; ++l)
+    {
+        if (isLocked (l)) continue;
+        const int current = (int) plain (ids::layerParam (l, "sound"));
+        setPlain (ids::layerParam (l, "sound"), (float) sub::rollSound (l, current, s));
+        // a rolled sound arrives as made
+        for (int k = 0; k < 9; ++k) setPlain (ids::layerParam (l, knobNames[k]), 0.5f);
+        setPlain (ids::layerParam (l, "octave"), 0.0f);
+    }
+}
+
+void SublyteProcessor::goBack()
+{
+    if (history.empty()) return;
+    restore (history.back());
+    history.pop_back();
 }
 
 sub::Loop SublyteProcessor::currentLoop() const
@@ -83,7 +149,7 @@ void SublyteProcessor::rollDice()
 {
     uint32_t s = 0;
     while (s == 0) s = (uint32_t) juce::Random::getSystemRandom().nextInt();
-    rollDiceWithSeed (s);
+    rollWithSeed (s);
 }
 
 void SublyteProcessor::rollDiceWithSeed (uint32_t s)
@@ -202,6 +268,9 @@ void SublyteProcessor::getStateInformation (juce::MemoryBlock& destData)
         const auto c = unpack (chordSlots[(size_t) i].load());
         loop->setAttribute ("c" + juce::String (i), juce::String (c.degree) + "," + juce::String ((int) c.shape));
     }
+    juce::String lockText;   // "01001": the layers' sounds, then the chords
+    for (auto& l : locks) lockText << (l.load() ? "1" : "0");
+    loop->setAttribute ("locks", lockText);
     copyXmlToBinary (root, destData);
 }
 
@@ -222,7 +291,10 @@ void SublyteProcessor::setStateInformation (const void* data, int sizeInBytes)
                            (sub::Shape) juce::jlimit (0, (int) sub::Shape::count - 1, parts[1].getIntValue()) };
             chordSlots[(size_t) i] = pack (c);
         }
+        const auto lockText = loop->getStringAttribute ("locks");
+        for (int i = 0; i < (int) locks.size(); ++i) locks[(size_t) i] = lockText[i] == '1';
     }
+    history.clear();   // Back is for this session's rolls, not across projects
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

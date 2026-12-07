@@ -20,6 +20,30 @@ editor scales from one fixed aspect ratio, and the recordings are 4 MB.
 **Would need:** BitBuddy's Projucer Android project and AUv3 iOS build, a
 layout pass for a narrow screen, and CI jobs (BitBuddy's `build.yml` has both).
 
+## The mood leans the dice's sound choice
+
+**From:** Claude, 2026-12-06, while building the sound roll (asked; the owner
+delegated instead).
+
+Dark would favour Deep Pad and Cello Drone, Dreamy the Glass sounds, and so on.
+
+**Already fits:** `sub::rollSound` takes a seed per layer; weights per mood
+would sit beside the mood's chord weights in `Theory.cpp`.
+
+**Would need:** a weight table per mood and layer, and the owner's ears.
+
+## Tap tempo and keyboard shortcuts (standalone)
+
+**From:** Claude, 2026-12-06.
+
+Tap a key in time with your guitar to set the tempo; Space to play/stop, R to
+roll.
+
+**Already fits:** the standalone has its own transport and tempo parameter.
+
+**Would need:** keyboard focus in the standalone only (in a DAW, Space is the
+DAW's), and a decision on which keys.
+
 ## Save a loop as audio (WAV export)
 
 **From:** Claude, 2026-12-06, while writing the demo renderer.

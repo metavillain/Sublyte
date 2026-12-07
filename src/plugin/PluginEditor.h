@@ -18,16 +18,26 @@ public:
     std::function<void (int)> onClick;
     int index = 0;
 
-    void set (const juce::String& name, bool active, float progress);
+    // notes: the chord's notes, shown under its name. upcoming: the next chord,
+    // glowing during the last beat before it arrives (rules.md "Help while jamming").
+    void set (const juce::String& name, const juce::String& notes, bool active, float progress, bool upcoming);
     void paint (juce::Graphics&) override;
     void mouseUp (const juce::MouseEvent&) override;
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
 
 private:
-    juce::String name;
-    bool active = false;
+    juce::String name, notes;
+    bool active = false, upcoming = false;
     float progress = 0.0f;
+};
+
+// A padlock: locked = the dice keep this (rules.md "The dice roll the sounds too").
+class LockButton : public juce::Button
+{
+public:
+    LockButton() : juce::Button ("Lock") { setClickingTogglesState (true); }
+    void paintButton (juce::Graphics&, bool highlighted, bool down) override;
 };
 
 class DiceButton : public juce::Button
@@ -53,11 +63,13 @@ public:
     void resized() override;
 
     juce::ToggleButton onSwitch;
+    LockButton lock;
     juce::ComboBox sound, speed;
     juce::Slider level;
     juce::TextButton fineTune { "Fine-tune" };
 
 private:
+    SublyteProcessor& proc;
     int layer;
     juce::Label levelLabel;
     std::unique_ptr<ButtonAttachment> onAttachment;
@@ -104,6 +116,7 @@ public:
     // for the test host's snapshots
     void openFineTune (int layer);
     void refresh() { timerCallback(); }
+    void closeFineTune() { fineTune.setVisible (false); }
 
 private:
     void timerCallback() override;
@@ -130,7 +143,10 @@ private:
     juce::Label countLabel, barsLabel, variationLabel;
     juce::TextButton barButtons[3];
     DiceButton dice;
+    LockButton chordLock;
+    juce::TextButton backButton { "Back" };
     juce::Slider variation;
+    juce::Label scaleNotes;
 
     // layers
     std::unique_ptr<LayerCard> layerCards[sub::numLayers];
