@@ -34,6 +34,19 @@ void styleKnob (juce::Slider& s, juce::Colour colour, bool bipolar)
     s.getProperties().set ("bipolar", bipolar);
 }
 
+// What each mood is, for the help line. Same order as sub::moods.
+const char* moodHelp[sub::numMoods] = {
+    "Calm: a gentle major key, soft and settled.",
+    "Hopeful: major with a lifted, open seventh step (mixolydian). A little brighter and quicker.",
+    "Dreamy: major with a raised fourth (lydian): floating, a touch magical.",
+    "Wistful: minor with a warm sixth (dorian): bittersweet.",
+    "Dark: a natural minor key, slow and deep.",
+    "Floating: open sus and add9 chords that never quite land. Slowest, with the biggest space.",
+    "Nocturne: minor sevenths and ninths, like late-night piano.",
+    "Ancient: phrygian, with its half-step above the root. Try the Biwa.",
+    "Glow: warm major sevenths, leaning on the fourth chord.",
+};
+
 const char* knobParam[FineTunePanel::numKnobs] = { "blend", "tone", "attack", "release", "width", "move", "air", "shape", "space" };
 const char* knobLabel[FineTunePanel::numKnobs] = { "Real / Synth", "Tone", "Attack", "Release", "Width", "Movement", "Air", "Shape", "Space" };
 const char* knobHelp[FineTunePanel::numKnobs] = {
@@ -429,8 +442,8 @@ SublyteEditor::SublyteEditor (SublyteProcessor& p)
     {
         moodButtons[m].setButtonText (sub::moodName (m));
         moodButtons[m].setClickingTogglesState (false);
-        moodButtons[m].onClick = [this, m] { setParam (ids::mood, (float) m); };
-        setHelp (moodButtons[m], juce::String ("Mood: ") + sub::moodName (m) + ". Picks the scale and the chord colours; your chords keep their places.");
+        moodButtons[m].onClick = [this, m] { proc.applyMood (m); };
+        setHelp (moodButtons[m], juce::String (moodHelp[m]) + " Sets the scale, the tempo and the space; your chords keep their places.");
         addAndMakeVisible (moodButtons[m]);
     }
 
@@ -531,6 +544,22 @@ SublyteEditor::SublyteEditor (SublyteProcessor& p)
         setHelp (*k.s, k.help);
         styleLabel (*k.l, k.name, theme::dim, juce::Justification::centred);
         addAndMakeVisible (*k.l);
+    }
+    struct M { const juce::String* id; const char* name; const char* help; };
+    const M moodKnobInfo[numMoodKnobs] = {
+        { &ids::brightness, "Brightness", "Brightness: darker (left) or brighter (right), for every layer. The middle changes nothing." },
+        { &ids::softness, "Softness", "Softness: quicker (left) or slower, softer swells and longer tails (right), for every layer." },
+        { &ids::motion, "Motion", "Motion: stiller (left) or more vibrato and drift (right), for every layer." },
+        { &ids::density, "Density", "Density: fewer arpeggio and melody notes (left), or a fuller texture (right)." },
+    };
+    for (int i = 0; i < numMoodKnobs; ++i)
+    {
+        styleKnob (moodKnobs[i], theme::glow, true);
+        addAndMakeVisible (moodKnobs[i]);
+        setHelp (moodKnobs[i], moodKnobInfo[i].help);
+        styleLabel (moodKnobLabels[i], moodKnobInfo[i].name, theme::dim, juce::Justification::centred);
+        addAndMakeVisible (moodKnobLabels[i]);
+        moodKnobAttachments[i] = std::make_unique<SliderAttachment> (p.apvts, *moodKnobInfo[i].id, moodKnobs[i]);
     }
     spaceAttachment = std::make_unique<SliderAttachment> (p.apvts, ids::space, spaceKnob);
     sizeAttachment = std::make_unique<SliderAttachment> (p.apvts, ids::spaceSize, sizeKnob);
@@ -711,7 +740,7 @@ void SublyteEditor::resized()
     auto s = [this] (float v) { return juce::roundToInt (v * scale); };
     auto area = getLocalBounds().reduced (s (20), s (14));
 
-    // header: title (painted) | moods | key + scale | transport | info
+    // header: title (painted) | key + scale | transport | info
     auto header = area.removeFromTop (s (44));
     header.removeFromLeft (s (150));
     infoButton.setBounds (header.removeFromRight (s (32)).withSizeKeepingCentre (s (30), s (30)));
@@ -727,15 +756,17 @@ void SublyteEditor::resized()
     keyArea.removeFromLeft (s (8));
     scaleLabel.setBounds (keyArea);
     scaleLabel.setFont (theme::font (16.0f * scale));
-    header.removeFromRight (s (8));
-    const int moodW = juce::jmin (s (84), header.getWidth() / sub::numMoods);
-    auto moods = header.withSizeKeepingCentre (moodW * sub::numMoods, s (32));
-    for (auto& m : moodButtons) m.setBounds (moods.removeFromLeft (moodW).reduced (s (2), 0));
 
-    area.removeFromTop (s (12));
+    // the moods, in a row of their own
+    area.removeFromTop (s (8));
+    auto moodRow = area.removeFromTop (s (34));
+    const int moodW = juce::jmin (s (104), moodRow.getWidth() / sub::numMoods);
+    auto moods = moodRow.withSizeKeepingCentre (moodW * sub::numMoods, s (32));
+    for (auto& m : moodButtons) m.setBounds (moods.removeFromLeft (moodW).reduced (s (3), 0));
+    area.removeFromTop (s (8));
 
     // the loop: chord cards, then its controls
-    cardArea = area.removeFromTop (s (150));
+    cardArea = area.removeFromTop (s (128));
     layoutCards (cardArea);
     area.removeFromTop (s (8));
     auto controls = area.removeFromTop (s (40));
@@ -770,12 +801,15 @@ void SublyteEditor::resized()
     fineTune.setBounds (layers);
 
     footer.removeFromTop (s (6));
-    for (auto [knob, label] : { std::pair { &spaceKnob, &spaceLabel }, { &sizeKnob, &sizeLabel }, { &volumeKnob, &volumeLabel } })
+    auto place = [&s] (juce::Slider& knob, juce::Label& label, juce::Rectangle<int> cell)
     {
-        auto cell = footer.removeFromLeft (s (78));
-        label->setBounds (cell.removeFromBottom (s (20)));
-        knob->setBounds (cell.withSizeKeepingCentre (s (58), s (58)));
-    }
-    footer.removeFromLeft (s (20));
-    help.setBounds (footer.withSizeKeepingCentre (footer.getWidth(), s (30)));
+        label.setBounds (cell.removeFromBottom (s (20)));
+        knob.setBounds (cell.withSizeKeepingCentre (s (54), s (54)));
+    };
+    for (int i = 0; i < numMoodKnobs; ++i)
+        place (moodKnobs[i], moodKnobLabels[i], footer.removeFromLeft (s (76)));
+    for (auto [knob, label] : { std::pair { &volumeKnob, &volumeLabel }, { &sizeKnob, &sizeLabel }, { &spaceKnob, &spaceLabel } })
+        place (*knob, *label, footer.removeFromRight (s (70)));
+    footer = footer.reduced (s (16), 0);
+    help.setBounds (footer.withSizeKeepingCentre (footer.getWidth(), s (46)));
 }

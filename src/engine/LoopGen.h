@@ -37,10 +37,14 @@ struct PlanSettings
     int arpRate = 1;          // 0 = quarter notes, 1 = eighths, 2 = sixteenths
     float variation = 0.5f;   // rules.md "Variation": 0 = identical passes
     double beatsPerBar = 4.0; // quarter notes per bar (from the DAW's time signature)
+    float density = 0.5f;     // rules.md "More moods": below the middle thins the arpeggio and
+                              // melody, above it adds an upper octave on the chords, then thirds
+                              // under the melody. The middle changes nothing.
 
     bool operator== (const PlanSettings& o) const
     {
-        return arpRate == o.arpRate && variation == o.variation && beatsPerBar == o.beatsPerBar;
+        return arpRate == o.arpRate && variation == o.variation && beatsPerBar == o.beatsPerBar
+            && density == o.density;
     }
     bool operator!= (const PlanSettings& o) const { return ! (*this == o); }
 };

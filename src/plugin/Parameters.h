@@ -19,6 +19,11 @@ inline const juce::String arpRate = "arp_rate";
 inline const juce::String space = "space";
 inline const juce::String spaceSize = "space_size";
 inline const juce::String volume = "volume";
+// Mood knobs (rules.md "More moods"): every layer at once, 0.5 = no change.
+inline const juce::String brightness = "brightness";
+inline const juce::String softness = "softness";
+inline const juce::String motion = "motion";
+inline const juce::String density = "density";
 
 // Per layer: "<layer>_<name>", e.g. "chords_on", "melody_tone".
 inline const char* layerParamNames[] = { "on", "level", "sound", "blend", "tone", "attack", "release",

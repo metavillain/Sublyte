@@ -134,12 +134,14 @@ private:
     float scale = 1.0f;
 
     // header
-    juce::TextButton moodButtons[sub::numMoods];
     juce::ComboBox keyBox;
     juce::Label scaleLabel, dawLabel;
     PlayButton playButton;
     juce::Slider tempo;
     juce::TextButton infoButton { "i" };
+
+    // moods: a row of their own, under the header
+    juce::TextButton moodButtons[sub::numMoods];
 
     // the loop
     ChordCard cards[sub::maxChords];
@@ -157,7 +159,11 @@ private:
     std::unique_ptr<LayerCard> layerCards[sub::numLayers];
     FineTunePanel fineTune;
 
-    // footer
+    // footer: the mood knobs | help | space and volume
+    static constexpr int numMoodKnobs = 4;
+    juce::Slider moodKnobs[numMoodKnobs];
+    juce::Label moodKnobLabels[numMoodKnobs];
+    std::unique_ptr<SliderAttachment> moodKnobAttachments[numMoodKnobs];
     juce::Slider spaceKnob, sizeKnob, volumeKnob;
     juce::Label spaceLabel, sizeLabel, volumeLabel, help;
 

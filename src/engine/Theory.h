@@ -30,9 +30,13 @@ struct Mood
     std::array<int, 7> scale;       // semitones above the key
     std::array<int, 7> degreeWeight;// how often each chord of the scale is picked (0 = never)
     std::array<int, (int) Shape::count> shapeWeight;
+    // The mood's atmosphere (rules.md "More moods"): clicking the mood sets these.
+    double tempo;   // BPM, for the standalone's own transport
+    float space;    // how much reverb is heard, 0..1
+    float size;     // how big the space is, 0..1
 };
 
-constexpr int numMoods = 5;
+constexpr int numMoods = 9;
 const Mood& mood (int index);
 const char* moodName (int index);
 

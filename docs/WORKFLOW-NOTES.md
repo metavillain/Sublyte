@@ -58,6 +58,23 @@ Not automated: taste and balance, real-DAW behaviour, how the keyboard feels.
   the chords from `setStateInformation`.
 - **JUCE's VST3 wrapper adds 2048 MIDI-CC parameters** (2143 in all); that is
   normal, not ours.
+- **A reset that uses the last settings hides until a default changes.**
+  `prepare` reset the Space smoother to the engine's stored `params.space`: on
+  a fresh engine those were the engine's own defaults, which happened to equal
+  the parameters' defaults. When Calm's atmosphere moved Space to 0.6, the
+  first run glided from 0.45 and every later run did not (3.7e-5 apart). Fix:
+  the first block after `prepare` snaps the smoothers to its own settings.
+  Caught by "a second run after a fresh prepare plays the same".
+- **One mutant can hide another.** Seven mutants planted together: the one that
+  broke the re-run made every render differ, so "every mood knob reaches the
+  sound" passed with two wiring mutants in. Plant mutants that change a shared
+  signal (determinism, the output itself) on their own.
+- **`System.Drawing` cannot read PNG images below 256 px in an `.ico`**
+  (Explorer can). IconBuilder writes classic 32-bit bitmaps below 256 and PNG
+  only at 256.
+- **`juce_add_plugin` fails to configure if `ICON_BIG` is missing**, so the
+  icon arguments are added only when the files exist (the first IconBuilder
+  run needs a configured project).
 
 ## 4. Efficiency
 
@@ -65,7 +82,9 @@ Not automated: taste and balance, real-DAW behaviour, how the keyboard feels.
   `--engine-test` is the fast loop for engine work.
 - `--engine-test` skips the plugin load; `bin\check.ps1 -SkipPluginval` skips
   the slowest step.
-- Demos for listening: `SublyteTestHost --demo build\demos` (six 55-second WAVs).
+- Demos for listening: `SublyteTestHost --demo build\demos` (one per mood,
+  through the whole processor, about 70 seconds each with the tail).
+- The icon: `bin\check.ps1 -Icon` redraws `assets\icon`.
 
 ## 5. Scope questions waiting for the owner
 

@@ -26,9 +26,13 @@ Unzip it and open **READ ME FIRST.txt**. The short version:
 
 ## What it does
 
-- **Roll a chord loop and its sounds** from a mood: Calm, Hopeful, Dreamy,
-  Wistful or Dark, in any key. 2 to 8 chords, 1, 2 or 4 bars each; click a
-  chord to change it.
+- **Nine moods** to start from: Calm, Hopeful, Dreamy, Wistful, Dark,
+  Floating, Nocturne, Ancient and Glow, in any key. Each sets its own scale,
+  chord colours, tempo and space.
+- **Mood knobs** shape every layer at once: **Brightness**, **Softness**,
+  **Motion** and **Density** (from sparse to lush).
+- **Roll a chord loop and its sounds**: 2 to 8 chords, 1, 2 or 4 bars each;
+  click a chord to change it.
 - **Four layers**: soft chords, a low drone, a slow arpeggio and a floating
   violin melody, each with its own switch, sound, volume, and quick
   Real / Synth and Tone knobs; each layer's light glows as it plays.
@@ -49,8 +53,9 @@ Unzip it and open **READ ME FIRST.txt**. The short version:
 
 ## Tested on every build
 
-79 automated checks (the dice, tuning of every recording and synth, loop
-seams, timing against the DAW's tempo, saving and re-opening, locks and Back)
+95 automated checks (the dice, tuning of every recording and synth, loop
+seams, timing against the DAW's tempo, saving and re-opening, locks and Back,
+the moods and mood knobs)
 through the real plugin · [pluginval](https://github.com/Tracktion/pluginval)
 at its strictest level · Apple's `auval` on Mac.
 

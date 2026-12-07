@@ -57,6 +57,15 @@ else()
     set(SUBLYTE_FORMATS VST3 Standalone)
 endif()
 
+# The app icon (assets/icon, drawn by tools/IconBuilder.cpp). Optional, so
+# the very first IconBuilder run can configure without it.
+set(SUBLYTE_ICON)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/icon.png" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/icon-small.png")
+    set(SUBLYTE_ICON
+        ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/icon.png"
+        ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/icon-small.png")
+endif()
+
 juce_add_plugin(Sublyte
     COMPANY_NAME "Sublyte"
     BUNDLE_ID com.sublyte.sublyte
@@ -71,6 +80,7 @@ juce_add_plugin(Sublyte
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
+    ${SUBLYTE_ICON}
     VST3_CATEGORIES Instrument Synth)
 
 target_sources(Sublyte PRIVATE ${SUBLYTE_ENGINE_SOURCES} ${SUBLYTE_PLUGIN_SOURCES})
@@ -114,4 +124,15 @@ target_sources(SampleBuilder PRIVATE tools/SampleBuilder.cpp)
 target_compile_definitions(SampleBuilder PRIVATE ${SUBLYTE_JUCE_OPTIONS})
 target_link_libraries(SampleBuilder
     PRIVATE juce::juce_audio_formats
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+
+# ---------------------------------------------------------------------------
+# IconBuilder (tools/IconBuilder.cpp): draws the app icon into assets/icon
+# (the PNGs above, and Sublyte.ico). Run by bin/check.ps1 -Icon; its output is
+# committed.
+# ---------------------------------------------------------------------------
+juce_add_console_app(IconBuilder PRODUCT_NAME "IconBuilder")
+target_sources(IconBuilder PRIVATE tools/IconBuilder.cpp)
+target_link_libraries(IconBuilder
+    PRIVATE juce::juce_graphics
     PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)

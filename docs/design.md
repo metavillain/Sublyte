@@ -49,7 +49,7 @@ then build.
 | # | Question | What it blocks |
 | --- | --- | --- |
 | 10 | When you play notes on a MIDI or computer keyboard while the loop runs, what happens: the sound plays live over the loop, the notes set the current chord, or both? | Keyboard and MIDI input |
-| 11 | Which moods, and what does each one sound like (scale, chord style, tempo)? | The mood list (placeholders built, see `rules.md`) |
+| 11 | What does each mood sound like (scale, chord style, tempo, space)? The nine names and their order are settled; their insides are first drafts. | The mood tables (placeholders built, see `rules.md`) |
 | 12 | Which ready-made sounds (presets) ship, and what is each called? | The preset list (placeholders built) |
 | 13 | What does the "build it from scratch" page let you change? | The deep sound editor (placeholder controls built) |
 | 14 | dimhaus *Afterimage*: a link? It could not be found online. | Nothing; it would sharpen the sound target |

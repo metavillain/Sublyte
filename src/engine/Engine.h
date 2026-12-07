@@ -48,7 +48,15 @@ struct EngineParams
     float space = 0.45f;       // how much reverb is heard
     float spaceSize = 0.7f;
     float volume = 0.8f;
+    // Mood knobs (rules.md "More moods"): shift every layer at once; 0.5 = no change.
+    float brightness = 0.5f;   // each layer's Tone
+    float softness = 0.5f;     // each layer's Attack and Release
+    float motion = 0.5f;       // each layer's Movement
+    float density = 0.5f;      // PlanSettings::density
 };
+
+// A layer's knobs with the mood knobs applied.
+Knobs withMoodKnobs (const Knobs& knobs, const EngineParams& params);
 
 // Read by the screen from another thread.
 struct EngineStatus
@@ -127,7 +135,7 @@ private:
     PlanSettings plan;
     EngineParams params;
     SoundSettings layerSound[numLayers];
-    bool loopDirty = true, plansDirty = true;
+    bool loopDirty = true, plansDirty = true, snapGains = true;
     bool chaseLayer[numLayers] {};
 
     PassPlan plans[2];

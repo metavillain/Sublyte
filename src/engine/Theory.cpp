@@ -4,21 +4,27 @@ namespace sub
 {
 namespace
 {
-// PLACEHOLDER moods (rules.md Placeholders, design.md #11). Append only.
-//                    scale                       I  ii iii IV  V  vi vii      triad 7th add9 9th sus2 sus4
+// PLACEHOLDER mood insides (rules.md "More moods", design.md #11). The names and
+// their order are permanent from 0.1.0: the "mood" parameter stores the index.
+// Append only. The first mood's atmosphere is also the parameters' defaults.
+//                     scale                        I  ii iii IV  V  vi vii      triad 7th add9 9th sus2 sus4   BPM  space size
 const Mood moods[numMoods] = {
-    { "Calm",    "major",      { 0, 2, 4, 5, 7, 9, 11 }, { 10, 6, 4, 9, 6, 9, 0 }, { 20, 30, 40, 0, 10, 0 } },
-    { "Hopeful", "mixolydian", { 0, 2, 4, 5, 7, 9, 10 }, { 10, 5, 0, 9, 6, 5, 9 }, { 30, 10, 35, 0, 15, 10 } },
-    { "Dreamy",  "lydian",     { 0, 2, 4, 6, 7, 9, 11 }, { 10, 9, 4, 0, 6, 7, 5 }, { 10, 40, 20, 20, 10, 0 } },
-    { "Wistful", "dorian",     { 0, 2, 3, 5, 7, 9, 10 }, { 10, 5, 6, 9, 6, 0, 8 }, { 10, 40, 25, 15, 10, 0 } },
-    { "Dark",    "minor",      { 0, 2, 3, 5, 7, 8, 10 }, { 10, 0, 7, 8, 5, 9, 8 }, { 25, 30, 25, 0, 20, 0 } },
+    { "Calm",     "major",      { 0, 2, 4, 5, 7, 9, 11 }, { 10, 6, 4, 9, 6, 9, 0 }, { 20, 30, 40, 0, 10, 0 },   64.0, 0.60f, 0.85f },
+    { "Hopeful",  "mixolydian", { 0, 2, 4, 5, 7, 9, 10 }, { 10, 5, 0, 9, 6, 5, 9 }, { 30, 10, 35, 0, 15, 10 },  72.0, 0.50f, 0.75f },
+    { "Dreamy",   "lydian",     { 0, 2, 4, 6, 7, 9, 11 }, { 10, 9, 4, 0, 6, 7, 5 }, { 10, 40, 20, 20, 10, 0 },  60.0, 0.70f, 0.95f },
+    { "Wistful",  "dorian",     { 0, 2, 3, 5, 7, 9, 10 }, { 10, 5, 6, 9, 6, 0, 8 }, { 10, 40, 25, 15, 10, 0 },  66.0, 0.60f, 0.85f },
+    { "Dark",     "minor",      { 0, 2, 3, 5, 7, 8, 10 }, { 10, 0, 7, 8, 5, 9, 8 }, { 25, 30, 25, 0, 20, 0 },   58.0, 0.65f, 0.95f },
+    { "Floating", "major",      { 0, 2, 4, 5, 7, 9, 11 }, { 10, 7, 2, 9, 0, 8, 0 }, { 5, 10, 40, 10, 35, 0 },   56.0, 0.75f, 1.00f },
+    { "Nocturne", "minor",      { 0, 2, 3, 5, 7, 8, 10 }, { 10, 0, 6, 9, 4, 9, 6 }, { 5, 45, 10, 35, 5, 0 },    60.0, 0.65f, 0.90f },
+    { "Ancient",  "phrygian",   { 0, 1, 3, 5, 7, 8, 10 }, { 10, 9, 6, 8, 0, 7, 6 }, { 35, 10, 10, 0, 25, 20 },  62.0, 0.60f, 0.90f },
+    { "Glow",     "major",      { 0, 2, 4, 5, 7, 9, 11 }, { 10, 5, 3, 10, 4, 7, 0 },{ 10, 45, 30, 15, 0, 0 },   68.0, 0.55f, 0.80f },
 };
 
 // Where the mood's scale starts inside its parent major scale, for spelling
 // notes with sharps or flats (D dorian is spelled like C major).
 int parentOffset (int moodIndex)
 {
-    static const int offsets[numMoods] = { 0, 7, 5, 2, 9 };
+    static const int offsets[numMoods] = { 0, 7, 5, 2, 9, 0, 9, 4, 0 };
     return offsets[moodIndex];
 }
 

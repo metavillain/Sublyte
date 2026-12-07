@@ -1,9 +1,10 @@
 # One command to build Sublyte and run every check.
 #
-#   powershell -ExecutionPolicy Bypass -File bin\check.ps1 [-Samples] [-SkipPluginval]
+#   powershell -ExecutionPolicy Bypass -File bin\check.ps1 [-Samples] [-Icon] [-SkipPluginval]
 #
 #   -Samples        first rebuild assets\samples from build\samples-raw
 #                   (tools\fetch-samples.ps1 downloads those once)
+#   -Icon           first redraw assets\icon (tools\IconBuilder.cpp)
 #   -SkipPluginval  for a quick loop; the full check includes it
 #
 # 1. configure + build (Release), 0 warnings     logs -> build\logs\
@@ -14,7 +15,7 @@
 #
 # Exit code = number of failed steps.
 
-param([switch]$Samples, [switch]$SkipPluginval)
+param([switch]$Samples, [switch]$Icon, [switch]$SkipPluginval)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
@@ -50,6 +51,16 @@ if ($Samples) {
     $code = $LASTEXITCODE
     Add-Line 'Samples' ($code -eq 0) ((Get-Content (Join-Path $logs 'samples.txt') | Select-Object -Last 1).Trim())
     & $CMake -B build @Generator *> (Join-Path $logs 'configure.log')   # picks up new .ogg files
+}
+
+if ($Icon) {
+    Write-Host '== Redrawing the icon...'
+    & $CMake --build build --config Release --target IconBuilder *> (Join-Path $logs 'build-iconbuilder.log')
+    if ($LASTEXITCODE -ne 0) { throw 'IconBuilder did not build: see build\logs\build-iconbuilder.log' }
+    & (Join-Path $ProjectRoot 'build\IconBuilder_artefacts\Release\IconBuilder.exe') (Join-Path $ProjectRoot 'assets\icon') *> (Join-Path $logs 'icon.txt')
+    $code = $LASTEXITCODE
+    Add-Line 'Icon' ($code -eq 0) ((Get-Content (Join-Path $logs 'icon.txt') | Select-Object -Last 1).Trim())
+    & $CMake -B build @Generator *> (Join-Path $logs 'configure.log')   # picks the icon up if it was missing
 }
 
 & $CMake --build build --config Release --parallel *> (Join-Path $logs 'build.log')

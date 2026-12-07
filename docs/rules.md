@@ -131,6 +131,40 @@ Claude, cheap to overrule:
 - the layer's coloured dot **glows with what the layer is playing**;
 - on the Arpeggio card, the speed menu and Fine-tune share the bottom row.
 
+## More moods, mood knobs, a more atmospheric start: SETTLED 2026-12-06
+
+The owner: "make default settings more atmospheric with more options to set
+various moods", then chose **both** more mood words and mood-shaping knobs, and
+to **hold 0.1.0** so they ship in it (the mood list's order becomes permanent
+once projects are saved with it).
+
+Decided by Claude within that answer, cheap to overrule (the moods' sound is
+still design.md #11):
+
+- **Nine moods**: Calm, Hopeful, Dreamy, Wistful, Dark, then **Floating**
+  (major, open sus and add9 chords, no V), **Nocturne** (minor, 7ths and 9ths),
+  **Ancient** (phrygian; suits the biwa), **Glow** (major, warm maj7s, leaning
+  on IV). Order permanent from 0.1.0.
+- **Each mood has an atmosphere**: clicking a mood also sets the tempo (the
+  standalone's), Space and Size to that mood's values. Moving them afterwards
+  is yours. A DAW automating the mood changes only the mood.
+- **Mood knobs**, for every layer at once, middle = no change:
+  **Brightness** (darker / brighter), **Softness** (quicker / slower swells and
+  longer tails), **Motion** (stiller / more vibrato and drift), **Density**
+  (fewer arpeggio and melody notes / a fuller texture: an upper octave on the
+  chords, then thirds under the melody).
+- **A new Sublyte starts as Calm sets it**: 64 BPM, Space 0.6, Size 0.85, and
+  a slow arpeggio.
+
+## App icon: decided by Claude 2026-12-06
+
+The owner: "also make an ico and icon". The design was chosen by Claude to
+match the settled Look, cheap to overrule: the app's night-blue tile, a soft
+lavender glow, and the loop as a ring of moonlight that brightens towards a
+glowing dot (the playhead going round), with a few faint stars at large sizes.
+Drawn in code (`tools/IconBuilder.cpp`, `bin\check.ps1 -Icon`) into
+`assets/icon`: the app's icon on Windows and Mac, and `Sublyte.ico`.
+
 ## Look: SETTLED 2026-12-06
 
 **Soft dark, night calm**: deep blue / charcoal with a soft glow, easy on the
@@ -145,8 +179,9 @@ The open questions that will replace them are in `design.md`.
 
 | Thing | Placeholder | Replaced by |
 | --- | --- | --- |
-| Mood list | Calm (major), Hopeful (mixolydian), Dreamy (lydian), Wistful (dorian), Dark (natural minor); each with its own chord-degree and chord-shape weights (`src/engine/Theory.cpp`). Diminished chords are never rolled | design.md #11 |
-| Starting state | Key D, mood Calm, 70 BPM (standalone), 4 chords of 2 bars, all four layers on | design.md #11 |
+| Mood insides | Calm (major), Hopeful (mixolydian), Dreamy (lydian), Wistful (dorian), Dark (natural minor), Floating (major), Nocturne (minor), Ancient (phrygian), Glow (major); each with its own chord-degree and chord-shape weights and its tempo, Space and Size (`src/engine/Theory.cpp`). Diminished chords are never rolled. The names and order are settled (§ More moods) | design.md #11 |
+| Mood knob ranges | Each moves its layer knobs by up to half their range either way; Density thins arpeggio notes by up to 3 in 4 and melody notes by up to 6 in 10 (a chord's first notes stay), adds the chords' upper octave from 65%, thirds under the melody from 85% | design.md #11 |
+| Starting state | Key D, mood Calm with its atmosphere, 4 chords of 2 bars, all four layers on | design.md #11 |
 | Mood change | Keeps the loop's chord degrees and re-reads them in the new scale; the dice are not re-rolled | design.md #11 |
 | Drone note | The key's root, low (MIDI 36 + key), sometimes with its octave on a varied pass | design.md #11 |
 | Presets | Chords: Strings, Warm Pad, Glass Pad, Piano, Harp, Blank Synth. Drone: Cello Drone, Deep Pad, Sub Hum, Blank Synth. Arpeggio: Harp, Piano, Biwa, Glass Bells, Soft Pluck, Blank Synth. Melody: Solo Violin, Violin + Air, Biwa, Glass Bells, Soft Lead, Blank Synth (`src/engine/Sounds.cpp`, append-only) | design.md #12 |

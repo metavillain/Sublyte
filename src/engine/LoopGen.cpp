@@ -29,6 +29,7 @@ enum Salt : uint64_t
     saltVelocity = 15,
     saltArp = 16,
     saltMelody = 17,
+    saltThin = 18,      // Density below the middle; drawn only there, so the middle stays as it was
 };
 
 int clampInt (int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
@@ -160,6 +161,14 @@ void buildPass (const Loop& loopIn, const PlanSettings& settings, int64_t pass, 
     const double bpb = settings.beatsPerBar > 0.0 ? settings.beatsPerBar : 4.0;
     const double chordLen = loop.barsPerChord * bpb;
     const float v = std::clamp (settings.variation, 0.0f, 1.0f);
+    const float d = std::clamp (settings.density, 0.0f, 1.0f);
+    // Density: how many arpeggio and melody notes are dropped (below the middle),
+    // and which extra notes are added (above it).
+    const float thin = d < 0.5f ? (0.5f - d) * 2.0f : 0.0f;    // 0..1
+    const bool chordOctave = d >= 0.65f;
+    const bool melodyThirds = d >= 0.85f;
+    Rng thinner (mixSeed (loop.seed, (uint64_t) pass, saltThin));
+    auto dropped = [&thinner, thin] (float most) { return thin > 0.0f && thinner.unit() < thin * most; };
 
     out.pass = pass;
     out.count = 0;
@@ -210,6 +219,8 @@ void buildPass (const Loop& loopIn, const PlanSettings& settings, int64_t pass, 
         const float velocity = 0.66f + v * 0.16f * (soft.unit() * 2.0f - 1.0f);
         for (int k = 0; k < nn; ++k)
             add (i * chordLen, (i + 1) * chordLen, chordsLayer, notes[k], velocity);
+        if (chordOctave)   // Density above the middle: the top note again, an octave up, softer
+            add (i * chordLen, (i + 1) * chordLen, chordsLayer, *std::max_element (notes, notes + nn) + 12, velocity * 0.6f);
     }
 
     // Arpeggio: the chord's tones across two octaves, in a pattern that changes
@@ -256,7 +267,8 @@ void buildPass (const Loop& loopIn, const PlanSettings& settings, int64_t pass, 
                     k = idx;
                     break;
             }
-            if (! skip)
+            // The first note of each chord always plays, however thin.
+            if (! skip && ! (s > 0 && dropped (0.75f)))
                 add (i * chordLen + s * step, i * chordLen + (s + 3) * step, arpLayer, pool[k], velocity);
         }
     }
@@ -314,8 +326,16 @@ void buildPass (const Loop& loopIn, const PlanSettings& settings, int64_t pass, 
                             target = stepInScale (loop, prev, -stepSizes[stepPick]);
                     }
                     const float velocity = 0.6f + mel.unit() * 0.12f;
-                    add (barStart + rhythms[r].at[j] * bpb, barStart + (rhythms[r].at[j] + rhythms[r].len[j]) * bpb,
-                         melodyLayer, target, velocity);
+                    const double start = barStart + rhythms[r].at[j] * bpb;
+                    const double end = barStart + (rhythms[r].at[j] + rhythms[r].len[j]) * bpb;
+                    // Thinned notes leave a gap; the line carries on from them, so its shape stays.
+                    const bool opensLoop = i == 0 && b == 0 && j == 0;
+                    if (opensLoop || ! dropped (chordStart ? 0.3f : 0.6f))
+                    {
+                        add (start, end, melodyLayer, target, velocity);
+                        if (melodyThirds && chordStart)   // Density near the top: a third under the melody
+                            add (start, end, melodyLayer, stepInScale (loop, target, -2), velocity * 0.7f);
+                    }
                     prev = target;
                 }
             }

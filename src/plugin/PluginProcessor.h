@@ -45,6 +45,10 @@ public:
     void rollDiceWithSeed (uint32_t seed);   // the chords only (a new Sublyte's first loop)
     void setChord (int index, sub::Chord chord);
 
+    // rules.md "More moods": clicking a mood also sets the tempo, Space and
+    // Size to that mood's. (A DAW automating "mood" changes only the mood.)
+    void applyMood (int moodIndex);
+
     // rules.md "The dice roll the sounds too". Message thread only.
     // A roll changes the chords and every unlocked layer's sound (which then
     // arrives as made: its fine-tune goes back to the middle). Back undoes rolls.
@@ -106,7 +110,8 @@ private:
         std::atomic<float>* octave = nullptr;
     };
     LayerRaw layerRaw[sub::numLayers];
-    std::atomic<float>*mood, *key, *chords, *bars, *tempo, *variation, *arpRate, *space, *spaceSize, *volume;
+    std::atomic<float>*mood, *key, *chords, *bars, *tempo, *variation, *arpRate, *space, *spaceSize, *volume,
+                       *brightness, *softness, *motion, *density;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SublyteProcessor)
 };

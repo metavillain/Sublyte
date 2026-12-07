@@ -25,6 +25,17 @@ float softClip (float x)
 }
 } // namespace
 
+Knobs withMoodKnobs (const Knobs& knobs, const EngineParams& p)
+{
+    auto shift = [] (float knob, float moodKnob) { return std::clamp (knob + (moodKnob - 0.5f), 0.0f, 1.0f); };
+    Knobs k = knobs;
+    k.tone = shift (k.tone, p.brightness);
+    k.attack = shift (k.attack, p.softness);
+    k.release = shift (k.release, p.softness);
+    k.movement = shift (k.movement, p.motion);
+    return k;
+}
+
 Engine::Engine()
 {
     for (auto& p : plans) p.pass = -1;
@@ -53,11 +64,12 @@ void Engine::prepare (double sampleRate, int maxBlockSize)
     liveGain.prepare (sr, 0.05f);
     liveGain.reset (0.0f);
     spaceGain.prepare (sr, 0.1f);
-    spaceGain.reset (params.space * 1.3f);
     masterGain.prepare (sr, 0.05f);
-    masterGain.reset (params.volume * params.volume * 1.5f);
     reverb.prepare ((float) sr);
     reverb.setSize (params.spaceSize);
+    // The space and volume start where the first block's settings put them,
+    // not where the last run (or the engine's own defaults) left them.
+    snapGains = true;
 
     // CLAUDE.md invariant 3: everything that outlives a run is reset here.
     for (auto& a : actives) a = Active {};
@@ -93,15 +105,16 @@ void Engine::setParams (const EngineParams& p)
     for (int l = 0; l < numLayers; ++l) wasOn[l] = params.layers[l].on;
     params = p;
 
-    if (plan.arpRate != p.arpRate || plan.variation != p.variation)
+    if (plan.arpRate != p.arpRate || plan.variation != p.variation || plan.density != p.density)
     {
         plan.arpRate = p.arpRate;
         plan.variation = p.variation;
+        plan.density = p.density;
         plansDirty = true;
     }
     for (int l = 0; l < numLayers; ++l)
     {
-        layerSound[l] = resolve (l, p.layers[l].preset, p.layers[l].knobs);
+        layerSound[l] = resolve (l, p.layers[l].preset, withMoodKnobs (p.layers[l].knobs, p));
         if (wasOn[l] && ! p.layers[l].on) releaseSequenced (l);
         if (! wasOn[l] && p.layers[l].on) chaseLayer[l] = true;
     }
@@ -466,6 +479,12 @@ void Engine::processChunk (float* L, float* R, int n, const Transport& t, const 
     spaceGain.target = std::clamp (params.space, 0.0f, 1.0f) * 1.3f;
     const float vol = std::clamp (params.volume, 0.0f, 1.0f);
     masterGain.target = vol * vol * 1.5f;
+    if (snapGains)
+    {
+        snapGains = false;
+        spaceGain.reset (spaceGain.target);
+        masterGain.reset (masterGain.target);
+    }
 
     float layerPeak[numLayers] = {};
     for (int i = 0; i < n; ++i)

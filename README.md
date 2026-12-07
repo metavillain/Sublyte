@@ -1,3 +1,5 @@
+<img src="assets/icon/icon.png" width="112" align="right" alt="">
+
 # Sublyte: a calm loop synth for jamming
 
 [![Build](https://github.com/metavillain/Sublyte/actions/workflows/build.yml/badge.svg)](https://github.com/metavillain/Sublyte/actions/workflows/build.yml)
@@ -14,8 +16,11 @@ it never feels stuck.
 
 ## What it does
 
-- **Roll a chord loop and its sounds** from a mood (Calm, Hopeful, Dreamy,
-  Wistful, Dark); the key is shown and can be changed. 2 to 8 chords, 1, 2 or 4
+- **Nine moods** (Calm, Hopeful, Dreamy, Wistful, Dark, Floating, Nocturne,
+  Ancient, Glow), each with its own scale, chord colours, tempo and space; the
+  key is shown and can be changed. **Mood knobs** shape every layer at once:
+  Brightness, Softness, Motion and Density.
+- **Roll a chord loop and its sounds**: 2 to 8 chords, 1, 2 or 4
   bars each. Click any chord to change it. **Lock** the chords or any layer's
   sound to keep it while you roll the rest, and **Back** undoes a roll.
 - **Made for playing along**: every chord shows its notes, the scale's notes

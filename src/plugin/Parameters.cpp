@@ -39,18 +39,25 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     for (int i = 0; i < sub::numMoods; ++i) moods.add (sub::moodName (i));
     juce::StringArray keys { "C", "C#/Db", "D", "D#/Eb", "E", "F", "F#/Gb", "G", "G#/Ab", "A", "A#/Bb", "B" };
 
-    // Defaults marked PLACEHOLDER in rules.md: mood Calm, key D, 70 BPM.
+    // Key D is a PLACEHOLDER in rules.md. A new Sublyte starts as its first
+    // mood (Calm) sets it: that mood's tempo, Space and Size, and a slow
+    // arpeggio (rules.md "More moods").
+    const auto& start = sub::mood (0);
     layout.add (std::make_unique<APC> (pid (ids::mood), "Mood", moods, 0));
     layout.add (std::make_unique<APC> (pid (ids::key), "Key", keys, 2));
     layout.add (std::make_unique<API> (pid (ids::chords), "Chords", sub::minChords, sub::maxChords, 4));
     layout.add (std::make_unique<APC> (pid (ids::bars), "Bars per chord", ids::barsChoices, 1));
-    layout.add (std::make_unique<APF> (pid (ids::tempo), "Tempo", juce::NormalisableRange<float> (40.0f, 160.0f, 1.0f), 70.0f,
+    layout.add (std::make_unique<APF> (pid (ids::tempo), "Tempo", juce::NormalisableRange<float> (40.0f, 160.0f, 1.0f), (float) start.tempo,
                                        Attr().withLabel ("BPM")));
     layout.add (percent (ids::variation, "Variation", 0.5f));
-    layout.add (std::make_unique<APC> (pid (ids::arpRate), "Arpeggio speed", ids::arpRateChoices, 1));
-    layout.add (percent (ids::space, "Space", 0.45f));
-    layout.add (percent (ids::spaceSize, "Space size", 0.7f));
+    layout.add (std::make_unique<APC> (pid (ids::arpRate), "Arpeggio speed", ids::arpRateChoices, 0));
+    layout.add (percent (ids::space, "Space", start.space));
+    layout.add (percent (ids::spaceSize, "Space size", start.size));
     layout.add (percent (ids::volume, "Volume", 0.8f));
+    layout.add (offsetKnob (ids::brightness, "Brightness"));
+    layout.add (offsetKnob (ids::softness, "Softness"));
+    layout.add (offsetKnob (ids::motion, "Motion"));
+    layout.add (offsetKnob (ids::density, "Density"));
 
     const float defaultLevels[sub::numLayers] = { 0.8f, 0.6f, 0.55f, 0.6f };
     for (int l = 0; l < sub::numLayers; ++l)

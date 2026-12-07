@@ -26,6 +26,10 @@ SublyteProcessor::SublyteProcessor()
     space = raw (ids::space);
     spaceSize = raw (ids::spaceSize);
     volume = raw (ids::volume);
+    brightness = raw (ids::brightness);
+    softness = raw (ids::softness);
+    motion = raw (ids::motion);
+    density = raw (ids::density);
     for (int l = 0; l < sub::numLayers; ++l)
     {
         auto& r = layerRaw[l];
@@ -71,6 +75,16 @@ void SublyteProcessor::setPlain (const juce::String& id, float v)
         param->setValueNotifyingHost (param->convertTo0to1 (v));
         param->endChangeGesture();
     }
+}
+
+void SublyteProcessor::applyMood (int moodIndex)
+{
+    moodIndex = juce::jlimit (0, sub::numMoods - 1, moodIndex);
+    const auto& m = sub::mood (moodIndex);
+    setPlain (ids::mood, (float) moodIndex);
+    setPlain (ids::tempo, (float) m.tempo);
+    setPlain (ids::space, m.space);
+    setPlain (ids::spaceSize, m.size);
 }
 
 SublyteProcessor::Snapshot SublyteProcessor::snapshot() const
@@ -192,6 +206,10 @@ void SublyteProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     p.space = space->load();
     p.spaceSize = spaceSize->load();
     p.volume = volume->load();
+    p.brightness = brightness->load();
+    p.softness = softness->load();
+    p.motion = motion->load();
+    p.density = density->load();
     engine.setParams (p);
     engine.setLoop (currentLoop());
 
