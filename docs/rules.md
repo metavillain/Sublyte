@@ -1,0 +1,123 @@
+# Sublyte: rules
+
+**The document the code is written against.** Numbers, timings, edge cases.
+Authored by the project owner; the assistant transcribes answers into it and
+never invents an entry.
+
+## Conventions used in this file
+
+- A heading marked **SETTLED** is decided. Date it. Do not re-open it in code.
+- A number in a table marked **placeholder** is a stand-in chosen so the system
+  can be built and tested. **When real numbers arrive they replace these, and
+  the table is deleted rather than updated.**
+- An edge case **decided in code** rather than by the owner is flagged as such,
+  so it can be overruled cheaply.
+- A **near miss** (a decision that was nearly reversed by a badly framed
+  question) is recorded next to the decision, not just corrected.
+
+---
+
+## Name: SETTLED 2026-12-06
+
+**Sublyte.** It shows in every DAW's plugin list and on the app window.
+
+## How a loop is made: SETTLED 2026-12-06
+
+**Roll and edit a chord loop.** Pick a mood, roll the dice for a chord
+progression, press play: it repeats as a slowly evolving loop. Click any chord
+to change it.
+
+- **The feel is picked with mood words** (e.g. Calm, Hopeful, Wistful, Dreamy,
+  Dark). Each mood picks a scale and a chord style. **The key is shown and can
+  be changed.**
+- **Length is adjustable: 2 to 8 chords** (default 4). **Each chord lasts 1, 2
+  or 4 bars** (default 2). The dice roll as many chords as are set.
+
+Consequence: the dice must give the same loop for the same roll on Windows and
+on Mac (a saved project re-opens with the same chords), so generation uses
+Sublyte's own seeded random numbers, never the C++ library's distributions,
+which differ between compilers.
+
+## What plays in the loop: SETTLED 2026-12-06
+
+The **chords** (a soft string / pad bed) always play. On top, each with **its
+own on/off and volume**:
+
+- a **low drone / bass note**: a deep held note that anchors the key;
+- a **slow arpeggio**: chord notes picked out one at a time (piano, harp, bell-like);
+- a **floating violin melody**: a slow generated line drifting over the top.
+
+Near miss: the question warned that the melody "could compete with what you
+play"; the owner chose it anyway. Its on/off switch is the answer to that.
+
+## Variation: SETTLED 2026-12-06
+
+**Same chords, gently varied.** The chords stay put so you can follow them;
+voicings, swells and textures shift a little on each pass so it never feels
+stuck. (Not "exactly the same", not "chords drift".)
+
+## Sounds: SETTLED 2026-12-06
+
+**Both synthesized and recorded.** A synth engine (pads, string ensembles, airy
+textures, bells), plus real recordings layered with it.
+
+**Recorded instruments:** solo violin, string section (violins, violas, cellos),
+upright piano, harp. They come from **VSCO 2 Community Edition** by Versilian
+Studios (Sam Gossner), CC0 public domain; credit is given in the README and the
+app as the library asks.
+
+**Biwa: synthesized.** No free biwa recordings with a usable license exist
+(VSCO 2, VCSL and Freesound checked, 2026-12-06), so the biwa is a modelled
+plucked string with the buzzing *sawari* bridge, tweakable like the other synth
+sounds. The owner added the biwa themselves (typed in under "Other").
+
+## In a DAW: SETTLED 2026-12-06
+
+**Follow the DAW.** As a plugin, Sublyte plays when the DAW plays, at the DAW's
+tempo, so the loop lines up with what is recorded. The standalone app has its
+own play button and tempo.
+
+## Platforms: SETTLED 2026-12-06
+
+**Windows and Mac**: a VST3 plugin (plus AU on Mac) and a standalone app (open
+it, press play, jam). The layout is made so it can fit phones later; phones are
+not built now.
+
+## Sharing: SETTLED 2026-12-06
+
+**Public repository, AGPLv3, with a download page**, like BitBuddy.
+
+Near miss: platforms and sharing were asked as one option ("Win + Mac,
+public"), which is two decisions in one answer. Both are recorded; if either
+changes, change only that section.
+
+## Look: SETTLED 2026-12-06
+
+**Soft dark, night calm**: deep blue / charcoal with a soft glow, easy on the
+eyes in a dim room. Clean, clear to navigate, calming, simplified (design.md).
+
+---
+
+## Placeholders: built so the system can be tested, waiting for the owner
+
+These were chosen in code. **Each one is a stand-in to be replaced, not tuned.**
+The open questions that will replace them are in `design.md`.
+
+| Thing | Placeholder | Replaced by |
+| --- | --- | --- |
+| Mood list | Calm (major), Hopeful (mixolydian), Dreamy (lydian), Wistful (dorian), Dark (natural minor); each with its own chord-degree and chord-shape weights (`src/engine/Theory.cpp`). Diminished chords are never rolled | design.md #11 |
+| Starting state | Key D, mood Calm, 70 BPM (standalone), 4 chords of 2 bars, all four layers on | design.md #11 |
+| Mood change | Keeps the loop's chord degrees and re-reads them in the new scale; the dice are not re-rolled | design.md #11 |
+| Drone note | The key's root, low (MIDI 36 + key), sometimes with its octave on a varied pass | design.md #11 |
+| Presets | Chords: Strings, Warm Pad, Glass Pad, Piano, Harp, Blank Synth. Drone: Cello Drone, Deep Pad, Sub Hum, Blank Synth. Arpeggio: Harp, Piano, Biwa, Glass Bells, Soft Pluck, Blank Synth. Melody: Solo Violin, Violin + Air, Biwa, Glass Bells, Soft Lead, Blank Synth (`src/engine/Sounds.cpp`, append-only) | design.md #12 |
+| Deep editor controls | Per layer: Real / Synth blend, Tone, Attack, Release, Width, Movement, Air, Shape, Space, Octave (-2..+2); every knob starts in the middle = the preset as made; "Back to the preset" | design.md #13 |
+| Arpeggio speed | Slow / Flowing / Rippling = a note every 1, 1/2, 1/4 beat | design.md #13 |
+| Keyboard / MIDI notes | Play live over the loop with the Chords layer's sound; they do not change the chords. Sustain pedal holds them. No computer-keyboard playing | design.md #10 |
+| Company name in DAWs | "Sublyte" (plugin lists group by company) | ask with design.md #12 |
+
+---
+
+## Open
+
+Questions live in `design.md`. When one is answered it moves here as a SETTLED
+section, and the `design.md` row moves to the answered table.

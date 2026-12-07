@@ -1,0 +1,72 @@
+# Workflow notes
+
+How Sublyte is worked on: the loop, what "tested" means here, the traps met so
+far, and where the time goes. Kept current by Claude; read it before larger
+work.
+
+## 1. The loop
+
+1. Orient: `CLAUDE.md`, `docs/rules.md`, the open questions in `docs/design.md`.
+2. Questions that gate the work go to the owner **in one batch, up front**.
+   Answers become dated SETTLED entries in `rules.md` before anything is built.
+3. Anything built without an answer goes in the `rules.md` Placeholders table.
+4. Build one system; run `bin\check.ps1`; mutation-test each fix.
+5. Report what works, what is placeholder, what is next. Commit only when asked.
+
+## 2. Test criteria (what `--test` proves)
+
+| Area | Passes when |
+| --- | --- |
+| Determinism | seed 12345 rolls `Em7 A Gmaj7 Bm Dadd9 Asus2 D Gadd9` and pass 5 hashes to `36dcadd39e6f8da0`, on Windows (MSVC) and macOS (Clang) |
+| The dice | over 5 moods x 7 lengths x 60 seeds: no diminished chord, no chord repeats into itself (wrapping), every chord tone in the scale, 55-85% start on the home chord |
+| Pass plans | chord and arp notes are chord tones, melody in the scale, drone on the key; variation 0 = identical passes, variation 1 = passes differ, chords never change |
+| Recordings | every instrument within 20 cents (YIN), a held note's level steady across whole loop lengths (< 1 dB), no loop-seam step > 10x the typical |
+| Synths | in tune (saw 8, pluck 12, biwa 35, bell 5 cents; the bell by its loudest partial, an octave below to three above); recording and synth partner within 10 dB |
+| Engine | sensible level, never above full scale, silence and no hanging voices after stop, chords change on the DAW's beat at 120 and 60 BPM, mid-loop start chases the right chord, the drone is one voice across passes, MIDI plays and releases, a second run after prepare is bit-identical |
+| Saving | a rolled loop with an edited chord re-opens as the same loop (in-process) |
+| The real VST3 | loads, named Sublyte, instrument with MIDI, silent when the DAW is stopped, plays when it plays, fades to silence, a saved project re-opens sounding the same |
+
+Not automated: taste and balance, real-DAW behaviour, how the keyboard feels.
+
+## 3. Traps met (and the fix)
+
+- **`(b - a) * (b - a)` in `int` overflows past 46 340 samples.** A 1-second
+  Goertzel window read NaN and a bell looked 220 cents flat. Do window maths in
+  `double`. A wrong measurement looks exactly like a wrong sound: when a test
+  fails, check the meter before the instrument.
+- **A theory about a sound is not a measurement.** The bell's FM index "should"
+  have hidden its fundamental; the widened test showed it does not. The sound
+  was left as it was.
+- **State that outlives `prepare`**: the reverb's modulation phase. "A second
+  run is identical" caught it; mutation-tested.
+- **Restoring a mutation with a PowerShell copy left the mutant in place once.**
+  Use `git checkout` (CLAUDE.md), and before the first commit use the Edit tool.
+- **PowerShell 5.1 `Set-Content -Encoding utf8` writes a BOM.** Strip it, or
+  write with the file tool.
+- **A `>` in a PowerShell argument is a redirect**: it left empty files named
+  `Dsp.h` and `4.4.4` in the root. Quote such arguments.
+- **VSCO file names contain `#`**: escape each URL path segment.
+- **VSCO octave names differ**: sections use middle C = C3, the solo violin C4.
+  SampleBuilder measures the pitch (YIN) instead of trusting names.
+- **JUCE's VST3 host skips `prepareToPlay` when the rate and block size are
+  unchanged** (DAWs do the same). A plugin played, stopped and prepared again
+  carries on from where it was, so comparing it with a fresh one fails at
+  sample 0. Call `releaseResources()` first to model a reopened project.
+- **A round-trip test that never changes the thing proves nothing**: the
+  saved-loop check rolls and edits a chord first; mutation-tested by dropping
+  the chords from `setStateInformation`.
+- **JUCE's VST3 wrapper adds 2048 MIDI-CC parameters** (2143 in all); that is
+  normal, not ours.
+
+## 4. Efficiency
+
+- A full Release build is about 2 minutes; `--target SublyteTestHost` plus
+  `--engine-test` is the fast loop for engine work.
+- `--engine-test` skips the plugin load; `bin\check.ps1 -SkipPluginval` skips
+  the slowest step.
+- Demos for listening: `SublyteTestHost --demo build\demos` (six 55-second WAVs).
+
+## 5. Scope questions waiting for the owner
+
+See `design.md` open questions #10-14. Also worth asking: what else should the
+dice randomize (sounds, which layers are on), or only the chords?

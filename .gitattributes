@@ -1,0 +1,7 @@
+* text=auto
+
+# Embedded in the plugin byte for byte: the same on every OS (CLAUDE.md invariant 2)
+assets/samples/manifest.txt -text
+*.ogg binary
+*.png binary
+*.wav binary

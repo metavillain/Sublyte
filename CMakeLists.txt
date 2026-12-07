@@ -1,0 +1,117 @@
+cmake_minimum_required(VERSION 3.22)
+
+# macOS: one "universal" build for Apple Silicon + Intel Macs (ignored elsewhere)
+set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "macOS architectures")
+set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "Oldest supported macOS")
+
+project(Sublyte VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# Link the C++ runtime statically so the plugin works on PCs that don't have
+# the Visual C++ redistributable installed.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+add_subdirectory(external/JUCE)
+
+# JUCE features Sublyte never uses. Leaving them out keeps the binaries small.
+set(SUBLYTE_JUCE_OPTIONS
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_USE_FLAC=0
+    JUCE_USE_OGGVORBIS=1
+    JUCE_USE_WINDOWS_MEDIA_FORMAT=0
+    JUCE_VST3_CAN_REPLACE_VST2=0)
+
+# The recordings (assets/samples, written by tools/SampleBuilder.cpp).
+file(GLOB SUBLYTE_SAMPLE_FILES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/samples/*.ogg")
+juce_add_binary_data(SublyteData
+    HEADER_NAME SublyteData.h
+    NAMESPACE SublyteData
+    SOURCES assets/samples/manifest.txt ${SUBLYTE_SAMPLE_FILES})
+
+# Plain C++, no JUCE: the loop generator, voices, reverb, engine.
+set(SUBLYTE_ENGINE_SOURCES
+    src/engine/Theory.cpp
+    src/engine/LoopGen.cpp
+    src/engine/Sounds.cpp
+    src/engine/Voice.cpp
+    src/engine/Reverb.cpp
+    src/engine/Engine.cpp)
+
+set(SUBLYTE_PLUGIN_SOURCES
+    src/plugin/Parameters.cpp
+    src/plugin/SampleBank.cpp
+    src/plugin/Theme.cpp
+    src/plugin/PluginProcessor.cpp
+    src/plugin/PluginEditor.cpp)
+
+# ---------------------------------------------------------------------------
+# The plugin: VST3 (most DAWs) + Standalone app, plus AU on Mac.
+# ---------------------------------------------------------------------------
+if(APPLE)
+    set(SUBLYTE_FORMATS VST3 Standalone AU)
+else()
+    set(SUBLYTE_FORMATS VST3 Standalone)
+endif()
+
+juce_add_plugin(Sublyte
+    COMPANY_NAME "Sublyte"
+    BUNDLE_ID com.sublyte.sublyte
+    PLUGIN_MANUFACTURER_CODE Sbly
+    PLUGIN_CODE Sbl1
+    FORMATS ${SUBLYTE_FORMATS}
+    PRODUCT_NAME "Sublyte"
+    DESCRIPTION "Calm loop synth for jamming"
+    IS_SYNTH TRUE
+    NEEDS_MIDI_INPUT TRUE
+    NEEDS_MIDI_OUTPUT FALSE
+    IS_MIDI_EFFECT FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD FALSE
+    VST3_CATEGORIES Instrument Synth)
+
+target_sources(Sublyte PRIVATE ${SUBLYTE_ENGINE_SOURCES} ${SUBLYTE_PLUGIN_SOURCES})
+target_compile_definitions(Sublyte PUBLIC ${SUBLYTE_JUCE_OPTIONS})
+target_link_libraries(Sublyte
+    PRIVATE
+        SublyteData
+        juce::juce_audio_utils
+        juce::juce_audio_formats
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_lto_flags
+        juce::juce_recommended_warning_flags)
+
+# ---------------------------------------------------------------------------
+# Test host (tests/TestHost.cpp): tests the engine directly, then loads the
+# built VST3 like a DAW does; benchmark, UI snapshots and demo renders.
+# ---------------------------------------------------------------------------
+juce_add_console_app(SublyteTestHost PRODUCT_NAME "SublyteTestHost")
+target_sources(SublyteTestHost PRIVATE tests/TestHost.cpp ${SUBLYTE_ENGINE_SOURCES} ${SUBLYTE_PLUGIN_SOURCES})
+target_compile_definitions(SublyteTestHost PRIVATE ${SUBLYTE_JUCE_OPTIONS}
+    JUCE_PLUGINHOST_VST3=1
+    $<$<BOOL:${APPLE}>:JUCE_PLUGINHOST_AU=1>
+    JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(SublyteTestHost
+    PRIVATE
+        SublyteData
+        juce::juce_audio_utils
+        juce::juce_audio_formats
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags)
+
+# ---------------------------------------------------------------------------
+# SampleBuilder (tools/SampleBuilder.cpp): turns the raw VSCO 2 recordings in
+# build/samples-raw into the small looped, compressed set in assets/samples.
+# Run by bin/check.ps1 -Samples; its output is committed.
+# ---------------------------------------------------------------------------
+juce_add_console_app(SampleBuilder PRODUCT_NAME "SampleBuilder")
+target_sources(SampleBuilder PRIVATE tools/SampleBuilder.cpp)
+target_compile_definitions(SampleBuilder PRIVATE ${SUBLYTE_JUCE_OPTIONS})
+target_link_libraries(SampleBuilder
+    PRIVATE juce::juce_audio_formats
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)

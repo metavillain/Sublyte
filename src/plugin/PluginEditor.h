@@ -1,0 +1,150 @@
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+
+#include "PluginProcessor.h"
+#include "Theme.h"
+
+#include <functional>
+
+using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
+using ComboAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
+using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
+
+// One chord of the loop. Click to change it (rules.md "How a loop is made").
+class ChordCard : public juce::Component
+{
+public:
+    std::function<void (int)> onClick;
+    int index = 0;
+
+    void set (const juce::String& name, bool active, float progress);
+    void paint (juce::Graphics&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { repaint(); }
+
+private:
+    juce::String name;
+    bool active = false;
+    float progress = 0.0f;
+};
+
+class DiceButton : public juce::Button
+{
+public:
+    DiceButton() : juce::Button ("Roll") {}
+    void paintButton (juce::Graphics&, bool highlighted, bool down) override;
+};
+
+class PlayButton : public juce::Button
+{
+public:
+    PlayButton() : juce::Button ("Play") {}
+    void paintButton (juce::Graphics&, bool highlighted, bool down) override;
+};
+
+// A layer of the loop: on/off, sound, volume (rules.md "What plays in the loop").
+class LayerCard : public juce::Component
+{
+public:
+    LayerCard (SublyteProcessor&, int layer, std::function<void (int)> onFineTune);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+    juce::ToggleButton onSwitch;
+    juce::ComboBox sound, speed;
+    juce::Slider level;
+    juce::TextButton fineTune { "Fine-tune" };
+
+private:
+    int layer;
+    juce::Label levelLabel;
+    std::unique_ptr<ButtonAttachment> onAttachment;
+    std::unique_ptr<ComboAttachment> soundAttachment, speedAttachment;
+    std::unique_ptr<SliderAttachment> levelAttachment;
+};
+
+// The "build it from scratch" page for one layer: PLACEHOLDER controls
+// (design.md #13). Every knob starts in the middle: the preset as made.
+class FineTunePanel : public juce::Component
+{
+public:
+    explicit FineTunePanel (SublyteProcessor&);
+    void showLayer (int layer);
+    int shownLayer() const { return layer; }
+    std::function<void()> onClose;
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+    static constexpr int numKnobs = 9;
+    juce::Slider knobs[numKnobs];
+    juce::Slider octave;
+
+private:
+    SublyteProcessor& proc;
+    int layer = 0;
+    juce::Label labels[numKnobs], octaveLabel;
+    juce::TextButton reset { "Back to the preset" }, done { "Done" };
+    std::unique_ptr<SliderAttachment> attachments[numKnobs], octaveAttachment;
+};
+
+class SublyteEditor : public juce::AudioProcessorEditor, private juce::Timer
+{
+public:
+    explicit SublyteEditor (SublyteProcessor&);
+    ~SublyteEditor() override;
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseEnter (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+
+    // for the test host's snapshots
+    void openFineTune (int layer);
+    void refresh() { timerCallback(); }
+
+private:
+    void timerCallback() override;
+    void showChordMenu (int index);
+    void setParam (const juce::String& id, float plainValue);
+    void layoutCards (juce::Rectangle<int> area);
+
+    SublyteProcessor& proc;
+    SublyteLookAndFeel lookAndFeel;
+    float scale = 1.0f;
+
+    // header
+    juce::TextButton moodButtons[sub::numMoods];
+    juce::ComboBox keyBox;
+    juce::Label scaleLabel, dawLabel;
+    PlayButton playButton;
+    juce::Slider tempo;
+    juce::TextButton infoButton { "i" };
+
+    // the loop
+    ChordCard cards[sub::maxChords];
+    juce::Rectangle<int> cardArea;
+    juce::TextButton fewer { "-" }, more { "+" };
+    juce::Label countLabel, barsLabel, variationLabel;
+    juce::TextButton barButtons[3];
+    DiceButton dice;
+    juce::Slider variation;
+
+    // layers
+    std::unique_ptr<LayerCard> layerCards[sub::numLayers];
+    FineTunePanel fineTune;
+
+    // footer
+    juce::Slider spaceKnob, sizeKnob, volumeKnob;
+    juce::Label spaceLabel, sizeLabel, volumeLabel, help;
+
+    std::unique_ptr<ComboAttachment> keyAttachment;
+    std::unique_ptr<SliderAttachment> tempoAttachment, variationAttachment, spaceAttachment, sizeAttachment, volumeAttachment;
+
+    int lastChordCount = -1;
+    bool lastHostTransport = false;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SublyteEditor)
+};

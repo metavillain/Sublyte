@@ -1,0 +1,14 @@
+# Build output, the raw downloaded recordings (build/samples-raw), pluginval
+build/
+build-*/
+dist/
+
+# Editors and OS
+.vs/
+.vscode/
+*.user
+.DS_Store
+Thumbs.db
+
+# Local Claude settings
+.claude/settings.local.json

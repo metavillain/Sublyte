@@ -1,0 +1,65 @@
+# Sublyte sample set, written by tools/SampleBuilder.cpp. Do not edit by hand.
+# Recordings: VSCO 2 Community Edition, Versilian Studios (Sam Gossner); upright piano
+# by Simon Dalzell (Ivy Audio). CC0 1.0. https://github.com/sgossner/VSCO-2-CE
+# instrument	file	pitch	sampleRate	length	loopStart	loopEnd	source
+strings	strings_47.ogg	47.014	44100	113696	44100	113696	Strings/Cello Section/susvib/susvib_B1_v1_1.wav
+strings	strings_36.ogg	35.995	44100	113630	44100	113630	Strings/Cello Section/susvib/susvib_C1_v1_1.wav
+strings	strings_50.ogg	50.025	44100	113632	44100	113632	Strings/Cello Section/susvib/susvib_D2_v1_1.wav
+strings	strings_40.ogg	39.968	44100	113726	44100	113726	Strings/Cello Section/susvib/susvib_E1_v1_1.wav
+strings	strings_53.ogg	53.015	44100	113716	44100	113716	Strings/Cello Section/susvib/susvib_F2_v1_1.wav
+strings	strings_43.ogg	42.974	44100	113990	44100	113990	Strings/Cello Section/susvib/susvib_G1_v1_1.wav
+strings	strings_59.ogg	59.018	44100	113730	44100	113730	Strings/Viola Section/susvib/ViolaEns_susvib_B2_v1_1.wav
+strings	strings_62.ogg	62.010	44100	113626	44100	113626	Strings/Viola Section/susvib/ViolaEns_susvib_D3_v1_1.wav
+strings	strings_65.ogg	64.979	44100	113664	44100	113664	Strings/Viola Section/susvib/ViolaEns_susvib_F3_v1_1.wav
+strings	strings_55.ogg	55.013	44100	113750	44100	113750	Strings/Viola Section/susvib/ViolaEns_susvib_G2_v1_1.wav
+strings	strings_69.ogg	68.998	44100	113642	44100	113642	Strings/Violin Section/susVib/VlnEns_susVib_A3_v1.wav
+strings	strings_83.ogg	82.991	44100	114542	44100	114542	Strings/Violin Section/susVib/VlnEns_susVib_B4_v1.wav
+strings	strings_72.ogg	72.016	44100	114658	44100	114658	Strings/Violin Section/susVib/VlnEns_susVib_C4_v1.wav
+strings	strings_86.ogg	86.033	44100	114652	44100	114652	Strings/Violin Section/susVib/VlnEns_susVib_D5_v1.wav
+strings	strings_76.ogg	75.999	44100	114618	44100	114618	Strings/Violin Section/susVib/VlnEns_susVib_E4_v1.wav
+strings	strings_79.ogg	78.981	44100	114460	44100	114460	Strings/Violin Section/susVib/VlnEns_susVib_G4_v1.wav
+violin	violin_57.ogg	57.047	44100	113746	44100	113746	Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_A3_p.wav
+violin	violin_69.ogg	69.024	44100	114646	44100	114646	Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_A4_p.wav
+violin	violin_81.ogg	80.980	44100	113636	44100	113636	Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_A5_p.wav
+violin	violin_93.ogg	92.929	44100	113604	44100	113604	Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_A6_p.wav
+violin	violin_60.ogg	60.248	44100	113674	44100	113674	Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_C4_p.wav
+violin	violin_72.ogg	72.024	44100	113618	44100	113618	Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_C5_p.wav
+violin	violin_84.ogg	83.932	44100	113600	44100	113600	Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_C6_p.wav
+violin	violin_96.ogg	96.081	44100	113580	44100	113580	Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_C7_p.wav
+violin	violin_64.ogg	64.079	44100	114548	44100	114548	Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_E4_p.wav
+violin	violin_76.ogg	76.061	44100	114546	44100	114546	Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_E5_p.wav
+violin	violin_88.ogg	88.020	44100	113586	44100	113586	Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_E6_p.wav
+violin	violin_55.ogg	54.975	44100	113754	44100	113754	Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_G3_p.wav
+violin	violin_67.ogg	66.946	44100	113640	44100	113640	Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_G4_p.wav
+violin	violin_79.ogg	79.011	44100	114474	44100	114474	Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_G5_p.wav
+violin	violin_91.ogg	91.010	44100	113754	44100	113754	Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_G6_p.wav
+harp	harp_45.ogg	44.961	44100	176400	0	0	Strings/Harp/KSHarp_A2_mf.wav
+harp	harp_69.ogg	68.903	44100	176400	0	0	Strings/Harp/KSHarp_A4_mf.wav
+harp	harp_59.ogg	58.872	44100	176400	0	0	Strings/Harp/KSHarp_B3_mf.wav
+harp	harp_83.ogg	82.921	44100	176400	0	0	Strings/Harp/KSHarp_B5_mf.wav
+harp	harp_48.ogg	47.984	44100	176400	0	0	Strings/Harp/KSHarp_C3_mf.wav
+harp	harp_72.ogg	71.881	44100	176400	0	0	Strings/Harp/KSHarp_C5_mf.wav
+harp	harp_62.ogg	61.874	44100	176400	0	0	Strings/Harp/KSHarp_D4_mf.wav
+harp	harp_86.ogg	85.933	44100	171222	0	0	Strings/Harp/KSHarp_D6_mf.wav
+harp	harp_52.ogg	51.954	44100	176400	0	0	Strings/Harp/KSHarp_E3_mf.wav
+harp	harp_76.ogg	75.885	44100	176400	0	0	Strings/Harp/KSHarp_E5_mf.wav
+harp	harp_41.ogg	40.930	44100	176400	0	0	Strings/Harp/KSHarp_F2_mf.wav
+harp	harp_65.ogg	64.992	44100	176400	0	0	Strings/Harp/KSHarp_F4_mf.wav
+harp	harp_89.ogg	88.946	44100	103060	0	0	Strings/Harp/KSHarp_F6_mf.wav
+harp	harp_55.ogg	54.917	44100	176400	0	0	Strings/Harp/KSHarp_G3_mf.wav
+harp	harp_79.ogg	78.945	44100	176400	0	0	Strings/Harp/KSHarp_G5_mf.wav
+piano	piano_37.ogg	36.903	44100	198450	0	0	Keys/Upright Piano/Player_dyn1_rr1_008.wav
+piano	piano_41.ogg	41.011	44100	198450	0	0	Keys/Upright Piano/Player_dyn1_rr1_010.wav
+piano	piano_45.ogg	44.910	44100	198450	0	0	Keys/Upright Piano/Player_dyn1_rr1_012.wav
+piano	piano_49.ogg	49.015	44100	198450	0	0	Keys/Upright Piano/Player_dyn1_rr1_014.wav
+piano	piano_53.ogg	52.986	44100	198450	0	0	Keys/Upright Piano/Player_dyn1_rr1_016.wav
+piano	piano_57.ogg	57.020	44100	198450	0	0	Keys/Upright Piano/Player_dyn1_rr1_018.wav
+piano	piano_61.ogg	61.028	44100	198450	0	0	Keys/Upright Piano/Player_dyn1_rr1_020.wav
+piano	piano_65.ogg	65.024	44100	198450	0	0	Keys/Upright Piano/Player_dyn1_rr1_022.wav
+piano	piano_69.ogg	69.020	44100	198450	0	0	Keys/Upright Piano/Player_dyn1_rr1_024.wav
+piano	piano_73.ogg	73.054	44100	198450	0	0	Keys/Upright Piano/Player_dyn1_rr1_026.wav
+piano	piano_77.ogg	77.108	44100	198450	0	0	Keys/Upright Piano/Player_dyn1_rr1_028.wav
+piano	piano_81.ogg	81.111	44100	198450	0	0	Keys/Upright Piano/Player_dyn1_rr1_030.wav
+piano	piano_85.ogg	85.346	44100	198450	0	0	Keys/Upright Piano/Player_dyn1_rr1_032.wav
+piano	piano_89.ogg	89.265	44100	198450	0	0	Keys/Upright Piano/Player_dyn1_rr1_034.wav
+piano	piano_93.ogg	93.499	44100	198450	0	0	Keys/Upright Piano/Player_dyn1_rr1_036.wav

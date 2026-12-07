@@ -1,0 +1,646 @@
+#include "PluginEditor.h"
+
+#include "../engine/Sounds.h"
+#include "../engine/Theory.h"
+#include "Parameters.h"
+#include "SampleBank.h"
+
+namespace
+{
+const char* defaultHelp = "Pick a mood, roll the dice, press play, and jam along.";
+
+void setHelp (juce::Component& c, const juce::String& text) { c.getProperties().set ("help", text); }
+
+void setAccent (juce::Component& c, juce::Colour colour)
+{
+    c.getProperties().set ("accent", (juce::int64) colour.getARGB());
+}
+
+void styleLabel (juce::Label& l, const juce::String& text, juce::Colour colour = theme::dim,
+                 juce::Justification j = juce::Justification::centredLeft)
+{
+    l.setText (text, juce::dontSendNotification);
+    l.setColour (juce::Label::textColourId, colour);
+    l.setJustificationType (j);
+    l.setInterceptsMouseClicks (false, false);
+}
+
+void styleKnob (juce::Slider& s, juce::Colour colour, bool bipolar)
+{
+    s.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    s.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    s.setColour (juce::Slider::rotarySliderFillColourId, colour);
+    s.setPopupDisplayEnabled (true, true, nullptr);
+    s.getProperties().set ("bipolar", bipolar);
+}
+
+const char* knobParam[FineTunePanel::numKnobs] = { "blend", "tone", "attack", "release", "width", "move", "air", "shape", "space" };
+const char* knobLabel[FineTunePanel::numKnobs] = { "Real / Synth", "Tone", "Attack", "Release", "Width", "Movement", "Air", "Shape", "Space" };
+const char* knobHelp[FineTunePanel::numKnobs] = {
+    "Real / Synth: more of the recording (left) or more of the synth (right).",
+    "Tone: darker or brighter.",
+    "Attack: how slowly each note fades in.",
+    "Release: how long notes ring on after they end.",
+    "Width: narrow or wide in stereo.",
+    "Movement: vibrato and a slow drift that keeps the sound alive.",
+    "Air: a breathy noise inside the synth.",
+    "Shape: the synth's waveform (pads), the bridge buzz (biwa), the strike (bells).",
+    "Space: how much of this layer goes into the reverb.",
+};
+} // namespace
+
+// ---------------------------------------------------------------------------
+void ChordCard::set (const juce::String& n, bool a, float p)
+{
+    if (n == name && a == active && (! a || std::abs (p - progress) < 0.002f)) return;
+    name = n;
+    active = a;
+    progress = p;
+    repaint();
+}
+
+void ChordCard::paint (juce::Graphics& g)
+{
+    const auto b = getLocalBounds().toFloat().reduced (6.0f);
+    const float corner = 14.0f;
+    if (active)
+        for (int i = 3; i >= 1; --i)
+        {
+            g.setColour (theme::glow.withAlpha (0.05f * (float) (4 - i)));
+            g.fillRoundedRectangle (b.expanded ((float) i * 2.5f), corner + (float) i * 2.0f);
+        }
+    g.setColour (active ? theme::panelHi : theme::panel.withAlpha (0.85f));
+    g.fillRoundedRectangle (b, corner);
+    g.setColour (active ? theme::accent.withAlpha (0.9f) : (isMouseOver() ? theme::accent.withAlpha (0.5f) : theme::edge));
+    g.drawRoundedRectangle (b, corner, active ? 1.6f : 1.1f);
+
+    g.setColour (active ? theme::text : theme::text.withAlpha (0.85f));
+    g.setFont (theme::font (juce::jmin (b.getHeight() * 0.27f, b.getWidth() * 0.22f), active));
+    g.drawFittedText (name, b.reduced (6.0f).toNearestInt().withTrimmedBottom ((int) (b.getHeight() * 0.18f)),
+                      juce::Justification::centred, 1);
+
+    g.setFont (theme::font (12.0f));
+    g.setColour (theme::faint);
+    g.drawText (juce::String (index + 1), b.reduced (10.0f, 8.0f), juce::Justification::topLeft);
+
+    if (active)
+    {
+        const auto bar = b.reduced (16.0f, 0.0f).removeFromBottom (14.0f).withHeight (3.0f);
+        g.setColour (theme::edge);
+        g.fillRoundedRectangle (bar, 1.5f);
+        g.setColour (theme::accent);
+        g.fillRoundedRectangle (bar.withWidth (bar.getWidth() * juce::jlimit (0.0f, 1.0f, progress)), 1.5f);
+    }
+}
+
+void ChordCard::mouseUp (const juce::MouseEvent& e)
+{
+    if (onClick && getLocalBounds().contains (e.getPosition())) onClick (index);
+}
+
+// ---------------------------------------------------------------------------
+void DiceButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
+{
+    auto b = getLocalBounds().toFloat().reduced (2.0f);
+    g.setColour (theme::accent.withAlpha (highlighted ? 0.32f : 0.22f).brighter (down ? 0.2f : 0.0f));
+    g.fillRoundedRectangle (b, b.getHeight() * 0.5f);
+    g.setColour (theme::accent);
+    g.drawRoundedRectangle (b, b.getHeight() * 0.5f, 1.4f);
+
+    // a die with five pips
+    const float s = b.getHeight() * 0.56f;
+    const juce::Rectangle<float> die (b.getX() + b.getHeight() * 0.35f, b.getCentreY() - s * 0.5f, s, s);
+    g.setColour (theme::text);
+    g.drawRoundedRectangle (die, s * 0.2f, 1.6f);
+    const float r = s * 0.09f;
+    for (auto [px, py] : { std::pair { 0.27f, 0.27f }, { 0.73f, 0.27f }, { 0.5f, 0.5f }, { 0.27f, 0.73f }, { 0.73f, 0.73f } })
+        g.fillEllipse (die.getX() + die.getWidth() * px - r, die.getY() + die.getHeight() * py - r, r * 2.0f, r * 2.0f);
+
+    g.setFont (theme::font (juce::jmin (18.0f, b.getHeight() * 0.42f), true));
+    g.drawText ("Roll", b.withTrimmedLeft (die.getRight() - b.getX() + 4.0f), juce::Justification::centred);
+}
+
+void PlayButton::paintButton (juce::Graphics& g, bool highlighted, bool)
+{
+    const auto b = getLocalBounds().toFloat().reduced (2.0f);
+    const float d = juce::jmin (b.getWidth(), b.getHeight());
+    const auto c = juce::Rectangle<float> (d, d).withCentre (b.getCentre());
+    const bool playing = getToggleState();
+    g.setColour (theme::accent.withAlpha (playing ? 0.35f : (highlighted ? 0.25f : 0.16f)));
+    g.fillEllipse (c);
+    g.setColour (theme::accent);
+    g.drawEllipse (c, 1.5f);
+    g.setColour (theme::text);
+    const float s = d * 0.28f;
+    if (playing)
+    {
+        g.fillRoundedRectangle (juce::Rectangle<float> (s * 1.6f, s * 1.6f).withCentre (c.getCentre()), 2.0f);
+    }
+    else
+    {
+        juce::Path tri;
+        tri.addTriangle (c.getCentreX() - s * 0.6f, c.getCentreY() - s, c.getCentreX() - s * 0.6f, c.getCentreY() + s,
+                         c.getCentreX() + s, c.getCentreY());
+        g.fillPath (tri);
+    }
+}
+
+// ---------------------------------------------------------------------------
+LayerCard::LayerCard (SublyteProcessor& p, int l, std::function<void (int)> onFineTune) : layer (l)
+{
+    const auto colour = theme::layerColour (l);
+    const juce::String name = sub::layerName (l);
+
+    setAccent (onSwitch, colour);
+    addAndMakeVisible (onSwitch);
+    onAttachment = std::make_unique<ButtonAttachment> (p.apvts, ids::layerParam (l, "on"), onSwitch);
+    setHelp (onSwitch, "Turn the " + name.toLowerCase() + " on or off.");
+
+    for (int i = 0; i < sub::numPresets (l); ++i) sound.addItem (sub::preset (l, i).name, i + 1);
+    addAndMakeVisible (sound);
+    soundAttachment = std::make_unique<ComboAttachment> (p.apvts, ids::layerParam (l, "sound"), sound);
+    setHelp (sound, "The " + name.toLowerCase() + " sound.");
+
+    level.setSliderStyle (juce::Slider::LinearHorizontal);
+    level.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    level.setColour (juce::Slider::trackColourId, colour);
+    addAndMakeVisible (level);
+    levelAttachment = std::make_unique<SliderAttachment> (p.apvts, ids::layerParam (l, "level"), level);
+    setHelp (level, name + " volume.");
+    styleLabel (levelLabel, "Volume");
+    addAndMakeVisible (levelLabel);
+
+    if (l == sub::arpLayer)
+    {
+        speed.addItemList (ids::arpRateChoices, 1);
+        addAndMakeVisible (speed);
+        speedAttachment = std::make_unique<ComboAttachment> (p.apvts, ids::arpRate, speed);
+        setHelp (speed, "How fast the arpeggio moves: slow, flowing or rippling.");
+    }
+
+    setAccent (fineTune, colour);
+    fineTune.onClick = [onFineTune, l] { onFineTune (l); };
+    addAndMakeVisible (fineTune);
+    setHelp (fineTune, "Shape the " + name.toLowerCase() + " sound: tone, attack, real or synth, and more.");
+}
+
+void LayerCard::paint (juce::Graphics& g)
+{
+    const auto b = getLocalBounds().toFloat().reduced (5.0f);
+    const auto colour = theme::layerColour (layer);
+    g.setColour (theme::panel.withAlpha (0.9f));
+    g.fillRoundedRectangle (b, 14.0f);
+    g.setColour (onSwitch.getToggleState() ? colour.withAlpha (0.45f) : theme::edge);
+    g.drawRoundedRectangle (b, 14.0f, 1.2f);
+
+    const auto head = b.reduced (14.0f, 10.0f).removeFromTop (24.0f);
+    g.setColour (onSwitch.getToggleState() ? colour : theme::faint);
+    g.fillEllipse (head.getX(), head.getCentreY() - 5.0f, 10.0f, 10.0f);
+    g.setColour (onSwitch.getToggleState() ? theme::text : theme::dim);
+    g.setFont (theme::font (17.0f, true));
+    g.drawText (sub::layerName (layer), head.withTrimmedLeft (18.0f), juce::Justification::centredLeft);
+}
+
+void LayerCard::resized()
+{
+    auto b = getLocalBounds().reduced (19, 15);
+    auto head = b.removeFromTop (24);
+    onSwitch.setBounds (head.removeFromRight (48));
+    b.removeFromTop (12);
+    sound.setBounds (b.removeFromTop (32));
+    b.removeFromTop (10);
+    auto row = b.removeFromTop (26);
+    levelLabel.setBounds (row.removeFromLeft (58));
+    level.setBounds (row);
+    b.removeFromTop (8);
+    fineTune.setBounds (b.removeFromBottom (30));
+    if (layer == sub::arpLayer)
+    {
+        b.removeFromBottom (8);
+        speed.setBounds (b.removeFromBottom (30));
+    }
+}
+
+// ---------------------------------------------------------------------------
+FineTunePanel::FineTunePanel (SublyteProcessor& p) : proc (p)
+{
+    for (int k = 0; k < numKnobs; ++k)
+    {
+        styleKnob (knobs[k], theme::accent, true);
+        addAndMakeVisible (knobs[k]);
+        setHelp (knobs[k], knobHelp[k]);
+        styleLabel (labels[k], knobLabel[k], theme::dim, juce::Justification::centred);
+        addAndMakeVisible (labels[k]);
+    }
+    octave.setSliderStyle (juce::Slider::IncDecButtons);
+    octave.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 40, 28);
+    octave.setColour (juce::Slider::textBoxTextColourId, theme::text);
+    addAndMakeVisible (octave);
+    setHelp (octave, "Octave: play this layer higher or lower.");
+    styleLabel (octaveLabel, "Octave", theme::dim, juce::Justification::centred);
+    addAndMakeVisible (octaveLabel);
+
+    reset.onClick = [this]
+    {
+        for (int k = 0; k < numKnobs; ++k)
+            if (auto* param = proc.apvts.getParameter (ids::layerParam (layer, knobParam[k])))
+            {
+                param->beginChangeGesture();
+                param->setValueNotifyingHost (0.5f);
+                param->endChangeGesture();
+            }
+        if (auto* param = proc.apvts.getParameter (ids::layerParam (layer, "octave")))
+        {
+            param->beginChangeGesture();
+            param->setValueNotifyingHost (param->convertTo0to1 (0.0f));
+            param->endChangeGesture();
+        }
+    };
+    setHelp (reset, "Put every knob back in the middle: the sound as the preset made it.");
+    addAndMakeVisible (reset);
+    done.onClick = [this] { if (onClose) onClose(); };
+    addAndMakeVisible (done);
+}
+
+void FineTunePanel::showLayer (int l)
+{
+    layer = l;
+    const auto colour = theme::layerColour (l);
+    for (int k = 0; k < numKnobs; ++k)
+    {
+        attachments[k].reset();
+        knobs[k].setColour (juce::Slider::rotarySliderFillColourId, colour);
+        attachments[k] = std::make_unique<SliderAttachment> (proc.apvts, ids::layerParam (l, knobParam[k]), knobs[k]);
+    }
+    octaveAttachment.reset();
+    octaveAttachment = std::make_unique<SliderAttachment> (proc.apvts, ids::layerParam (l, "octave"), octave);
+    setAccent (done, colour);
+    repaint();
+}
+
+void FineTunePanel::paint (juce::Graphics& g)
+{
+    const auto b = getLocalBounds().toFloat().reduced (5.0f);
+    const auto colour = theme::layerColour (layer);
+    g.setColour (theme::panel);
+    g.fillRoundedRectangle (b, 14.0f);
+    g.setColour (colour.withAlpha (0.6f));
+    g.drawRoundedRectangle (b, 14.0f, 1.4f);
+    auto head = b.reduced (18.0f, 12.0f).removeFromTop (26.0f);
+    g.setColour (theme::text);
+    g.setFont (theme::font (18.0f, true));
+    g.drawText (juce::String (sub::layerName (layer)) + " sound: fine-tune", head, juce::Justification::centredLeft);
+    g.setColour (theme::dim);
+    g.setFont (theme::font (13.0f));
+    g.drawText ("Every knob starts in the middle: the sound as the preset made it.",
+                head.translated (0.0f, 22.0f), juce::Justification::centredLeft);
+}
+
+void FineTunePanel::resized()
+{
+    auto b = getLocalBounds().reduced (23, 17);
+    auto head = b.removeFromTop (48);
+    done.setBounds (head.removeFromRight (90).withSizeKeepingCentre (90, 30));
+    head.removeFromRight (10);
+    reset.setBounds (head.removeFromRight (170).withSizeKeepingCentre (170, 30));
+    b.removeFromTop (6);
+
+    // the octave stepper keeps a fixed width so its buttons stay side by side
+    auto octaveColumn = b.removeFromRight (100);
+    const int w = b.getWidth() / numKnobs;
+    const int knobSize = juce::jmin (w - 8, b.getHeight() - 30);
+    // each knob and its label sit together, centred in the panel's height
+    const int groupY = b.getY() + (b.getHeight() - (knobSize + 26)) / 2;
+    for (int k = 0; k < numKnobs; ++k)
+    {
+        const int x = b.getX() + k * w;
+        knobs[k].setBounds (x + (w - knobSize) / 2, groupY, knobSize, knobSize);
+        labels[k].setBounds (x, groupY + knobSize + 2, w, 24);
+    }
+    octave.setBounds (octaveColumn.getX() + 2, groupY + (knobSize - 30) / 2, 96, 30);
+    octaveLabel.setBounds (octaveColumn.getX(), groupY + knobSize + 2, octaveColumn.getWidth(), 24);
+}
+
+// ---------------------------------------------------------------------------
+SublyteEditor::SublyteEditor (SublyteProcessor& p)
+    : AudioProcessorEditor (p), proc (p), fineTune (p)
+{
+    setLookAndFeel (&lookAndFeel);
+    setWantsKeyboardFocus (false);
+
+    for (int m = 0; m < sub::numMoods; ++m)
+    {
+        moodButtons[m].setButtonText (sub::moodName (m));
+        moodButtons[m].setClickingTogglesState (false);
+        moodButtons[m].onClick = [this, m] { setParam (ids::mood, (float) m); };
+        setHelp (moodButtons[m], juce::String ("Mood: ") + sub::moodName (m) + ". Picks the scale and the chord colours; your chords keep their places.");
+        addAndMakeVisible (moodButtons[m]);
+    }
+
+    keyBox.addItemList (dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter (ids::key))->choices, 1);
+    keyAttachment = std::make_unique<ComboAttachment> (p.apvts, ids::key, keyBox);
+    setHelp (keyBox, "Key: moves the whole loop up or down. Pick the key you want to play in.");
+    addAndMakeVisible (keyBox);
+    styleLabel (scaleLabel, "", theme::text);
+    addAndMakeVisible (scaleLabel);
+
+    playButton.onClick = [this] { proc.setPlaying (! proc.isOwnTransportPlaying()); };
+    setHelp (playButton, "Play or stop the loop.");
+    addAndMakeVisible (playButton);
+    tempo.setSliderStyle (juce::Slider::LinearHorizontal);
+    tempo.setTextBoxStyle (juce::Slider::TextBoxRight, false, 64, 24);
+    tempo.setTextValueSuffix (" BPM");
+    tempoAttachment = std::make_unique<SliderAttachment> (p.apvts, ids::tempo, tempo);
+    setHelp (tempo, "Tempo, in beats per minute.");
+    addAndMakeVisible (tempo);
+    styleLabel (dawLabel, "Follows your DAW: press play there", theme::dim, juce::Justification::centredRight);
+    addChildComponent (dawLabel);
+
+    infoButton.onClick = []
+    {
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Sublyte",
+            "A calm loop synth for jamming.\n\n"
+            "Recordings: VSCO 2 Community Edition by Versilian Studios (Sam Gossner); "
+            "upright piano by Simon Dalzell (Ivy Audio). Public domain (CC0). "
+            "versilian-studios.com/vsco-community\n\n"
+            "Built with JUCE. Licence: AGPLv3.\n\n" + SampleBank::report());
+    };
+    setHelp (infoButton, "About Sublyte, and the musicians whose recordings it plays.");
+    addAndMakeVisible (infoButton);
+
+    for (int i = 0; i < sub::maxChords; ++i)
+    {
+        cards[i].index = i;
+        cards[i].onClick = [this] (int idx) { showChordMenu (idx); };
+        setHelp (cards[i], "Click a chord to swap it for another one in this key.");
+        addAndMakeVisible (cards[i]);
+    }
+
+    fewer.onClick = [this] { setParam (ids::chords, (float) juce::jmax (sub::minChords, proc.currentLoop().numChords - 1)); };
+    more.onClick = [this] { setParam (ids::chords, (float) juce::jmin (sub::maxChords, proc.currentLoop().numChords + 1)); };
+    for (auto* b : { &fewer, &more })
+    {
+        setHelp (*b, "How many chords the loop has: 2 to 8.");
+        addAndMakeVisible (*b);
+    }
+    styleLabel (countLabel, "", theme::text, juce::Justification::centred);
+    addAndMakeVisible (countLabel);
+
+    styleLabel (barsLabel, "Bars each", theme::dim, juce::Justification::centredRight);
+    addAndMakeVisible (barsLabel);
+    for (int i = 0; i < 3; ++i)
+    {
+        barButtons[i].setButtonText (juce::String (ids::barsFromIndex (i)));
+        barButtons[i].onClick = [this, i] { setParam (ids::bars, (float) i); };
+        setHelp (barButtons[i], "How many bars each chord lasts.");
+        addAndMakeVisible (barButtons[i]);
+    }
+
+    dice.onClick = [this] { proc.rollDice(); };
+    setHelp (dice, "Roll a new chord loop in this mood and key.");
+    addAndMakeVisible (dice);
+
+    variation.setSliderStyle (juce::Slider::LinearHorizontal);
+    variation.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    variationAttachment = std::make_unique<SliderAttachment> (p.apvts, ids::variation, variation);
+    setHelp (variation, "Variation: how much each pass of the loop changes. The chords stay the same.");
+    addAndMakeVisible (variation);
+    styleLabel (variationLabel, "Variation");
+    addAndMakeVisible (variationLabel);
+
+    for (int l = 0; l < sub::numLayers; ++l)
+    {
+        layerCards[l] = std::make_unique<LayerCard> (p, l, [this] (int layer) { openFineTune (layer); });
+        addAndMakeVisible (*layerCards[l]);
+    }
+    fineTune.onClose = [this] { fineTune.setVisible (false); };
+    addChildComponent (fineTune);
+
+    struct K { juce::Slider* s; juce::Label* l; const juce::String* id; const char* name; const char* help; };
+    for (auto k : { K { &spaceKnob, &spaceLabel, &ids::space, "Space", "Space: how much reverb you hear." },
+                    K { &sizeKnob, &sizeLabel, &ids::spaceSize, "Size", "Size of the space, from a room to a cathedral." },
+                    K { &volumeKnob, &volumeLabel, &ids::volume, "Volume", "Volume of everything." } })
+    {
+        styleKnob (*k.s, theme::accent, false);
+        addAndMakeVisible (*k.s);
+        setHelp (*k.s, k.help);
+        styleLabel (*k.l, k.name, theme::dim, juce::Justification::centred);
+        addAndMakeVisible (*k.l);
+    }
+    spaceAttachment = std::make_unique<SliderAttachment> (p.apvts, ids::space, spaceKnob);
+    sizeAttachment = std::make_unique<SliderAttachment> (p.apvts, ids::spaceSize, sizeKnob);
+    volumeAttachment = std::make_unique<SliderAttachment> (p.apvts, ids::volume, volumeKnob);
+
+    styleLabel (help, defaultHelp, theme::dim);
+    help.setFont (theme::font (15.0f));
+    addAndMakeVisible (help);
+
+    addMouseListener (this, true);
+
+    setResizable (true, true);
+    setResizeLimits (860, 550, 1600, 1024);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (1000.0 / 640.0);
+    setSize (1000, 640);
+    timerCallback();
+    startTimerHz (30);
+}
+
+SublyteEditor::~SublyteEditor()
+{
+    stopTimer();
+    setLookAndFeel (nullptr);
+}
+
+void SublyteEditor::setParam (const juce::String& id, float plainValue)
+{
+    if (auto* param = proc.apvts.getParameter (id))
+    {
+        param->beginChangeGesture();
+        param->setValueNotifyingHost (param->convertTo0to1 (plainValue));
+        param->endChangeGesture();
+    }
+}
+
+void SublyteEditor::openFineTune (int layer)
+{
+    fineTune.showLayer (layer);
+    fineTune.setVisible (true);
+    fineTune.toFront (false);
+}
+
+void SublyteEditor::showChordMenu (int index)
+{
+    const auto loop = proc.currentLoop();
+    sub::Chord choices[64];
+    const int n = sub::chordChoices (loop, choices, 64);
+    juce::PopupMenu menu;
+    int lastDegree = -1;
+    for (int i = 0; i < n; ++i)
+    {
+        if (choices[i].degree != lastDegree && lastDegree >= 0) menu.addSeparator();
+        lastDegree = choices[i].degree;
+        const bool current = choices[i] == loop.chords[(size_t) index];
+        menu.addItem (i + 1, sub::chordName (loop, choices[i]), true, current);
+    }
+    sub::Chord saved[64];
+    std::copy (choices, choices + n, saved);
+    std::vector<sub::Chord> options (saved, saved + n);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&cards[index]),
+                        [this, index, options] (int result)
+                        {
+                            if (result > 0 && result <= (int) options.size())
+                                proc.setChord (index, options[(size_t) result - 1]);
+                        });
+}
+
+void SublyteEditor::mouseEnter (const juce::MouseEvent& e)
+{
+    for (auto* c = e.eventComponent; c != nullptr && c != this; c = c->getParentComponent())
+        if (c->getProperties().contains ("help"))
+        {
+            help.setText (c->getProperties()["help"].toString(), juce::dontSendNotification);
+            return;
+        }
+}
+
+void SublyteEditor::mouseExit (const juce::MouseEvent&)
+{
+    help.setText (defaultHelp, juce::dontSendNotification);
+}
+
+void SublyteEditor::timerCallback()
+{
+    const auto loop = proc.currentLoop();
+    const auto& st = proc.status();
+    const int active = st.chord.load();
+    const float progress = st.chordProgress.load();
+    for (int i = 0; i < sub::maxChords; ++i)
+    {
+        cards[i].setVisible (i < loop.numChords);
+        cards[i].set (sub::chordName (loop, loop.chords[(size_t) i]), i == active, progress);
+    }
+    if (loop.numChords != lastChordCount)
+    {
+        lastChordCount = loop.numChords;
+        layoutCards (cardArea);
+    }
+    countLabel.setText (juce::String (loop.numChords) + " chords", juce::dontSendNotification);
+    scaleLabel.setText (sub::keyName (loop), juce::dontSendNotification);
+    for (int m = 0; m < sub::numMoods; ++m) moodButtons[m].setToggleState (m == loop.mood, juce::dontSendNotification);
+    const int barsIndex = loop.barsPerChord == 1 ? 0 : (loop.barsPerChord == 2 ? 1 : 2);
+    for (int i = 0; i < 3; ++i) barButtons[i].setToggleState (i == barsIndex, juce::dontSendNotification);
+
+    const bool host = proc.hostControlsTransport();
+    if (host != lastHostTransport)
+    {
+        lastHostTransport = host;
+        playButton.setVisible (! host);
+        tempo.setVisible (! host);
+        dawLabel.setVisible (host);
+    }
+    playButton.setToggleState (proc.isOwnTransportPlaying(), juce::dontSendNotification);
+    for (auto& card : layerCards) card->repaint();
+}
+
+void SublyteEditor::paint (juce::Graphics& g)
+{
+    const auto b = getLocalBounds().toFloat();
+    g.setGradientFill (juce::ColourGradient (theme::bgTop, 0.0f, 0.0f, theme::bgBottom, 0.0f, b.getHeight(), false));
+    g.fillAll();
+
+    // a soft moon glow behind the loop
+    const auto glowCentre = cardArea.toFloat().getCentre();
+    g.setGradientFill (juce::ColourGradient (theme::glow.withAlpha (0.10f), glowCentre.x, glowCentre.y,
+                                             theme::glow.withAlpha (0.0f), glowCentre.x + b.getWidth() * 0.45f, glowCentre.y, true));
+    g.fillRect (b);
+
+    // a few faint stars, always in the same places
+    juce::Random r (7);
+    for (int i = 0; i < 40; ++i)
+    {
+        const float x = r.nextFloat() * b.getWidth(), y = r.nextFloat() * b.getHeight() * 0.45f;
+        const float s = 0.8f + r.nextFloat() * 1.4f;
+        g.setColour (theme::text.withAlpha (0.08f + r.nextFloat() * 0.12f));
+        g.fillEllipse (x, y, s, s);
+    }
+
+    g.setColour (theme::text);
+    g.setFont (theme::font (30.0f * scale).withExtraKerningFactor (0.12f));
+    g.drawText ("sublyte", juce::Rectangle<float> (22.0f * scale, 14.0f * scale, 200.0f * scale, 44.0f * scale),
+                juce::Justification::centredLeft);
+}
+
+void SublyteEditor::layoutCards (juce::Rectangle<int> area)
+{
+    const int n = juce::jmax (1, proc.currentLoop().numChords);
+    const int w = juce::jmin (180, area.getWidth() / n);
+    auto row = area.withSizeKeepingCentre (w * n, area.getHeight());
+    for (int i = 0; i < n; ++i) cards[i].setBounds (row.removeFromLeft (w));
+}
+
+void SublyteEditor::resized()
+{
+    scale = (float) getHeight() / 640.0f;
+    auto s = [this] (float v) { return juce::roundToInt (v * scale); };
+    auto area = getLocalBounds().reduced (s (20), s (14));
+
+    // header: title (painted) | moods | key + scale | transport | info
+    auto header = area.removeFromTop (s (44));
+    header.removeFromLeft (s (150));
+    infoButton.setBounds (header.removeFromRight (s (32)).withSizeKeepingCentre (s (30), s (30)));
+    header.removeFromRight (s (10));
+    auto transport = header.removeFromRight (s (210));
+    dawLabel.setBounds (transport);
+    playButton.setBounds (transport.removeFromLeft (s (44)));
+    transport.removeFromLeft (s (8));
+    tempo.setBounds (transport.withSizeKeepingCentre (transport.getWidth(), s (30)));
+    header.removeFromRight (s (12));
+    auto keyArea = header.removeFromRight (s (190));
+    keyBox.setBounds (keyArea.removeFromLeft (s (86)).withSizeKeepingCentre (s (86), s (32)));
+    keyArea.removeFromLeft (s (8));
+    scaleLabel.setBounds (keyArea);
+    scaleLabel.setFont (theme::font (16.0f * scale));
+    header.removeFromRight (s (8));
+    const int moodW = juce::jmin (s (84), header.getWidth() / sub::numMoods);
+    auto moods = header.withSizeKeepingCentre (moodW * sub::numMoods, s (32));
+    for (auto& m : moodButtons) m.setBounds (moods.removeFromLeft (moodW).reduced (s (2), 0));
+
+    area.removeFromTop (s (12));
+
+    // the loop: chord cards, then its controls
+    cardArea = area.removeFromTop (s (150));
+    layoutCards (cardArea);
+    area.removeFromTop (s (8));
+    auto controls = area.removeFromTop (s (40));
+    // sized to what it holds: - count + | label | 1 2 4
+    auto left = controls.removeFromLeft (s (34 + 80 + 34 + 16 + 70 + 4 + 3 * 36));
+    fewer.setBounds (left.removeFromLeft (s (34)).withSizeKeepingCentre (s (34), s (32)));
+    countLabel.setBounds (left.removeFromLeft (s (80)));
+    more.setBounds (left.removeFromLeft (s (34)).withSizeKeepingCentre (s (34), s (32)));
+    left.removeFromLeft (s (16));
+    barsLabel.setBounds (left.removeFromLeft (s (70)));
+    left.removeFromLeft (s (4));
+    for (auto& b : barButtons) b.setBounds (left.removeFromLeft (s (36)).withSizeKeepingCentre (s (32), s (32)));
+    auto right = controls.removeFromRight (s (310));
+    variationLabel.setBounds (right.removeFromLeft (s (80)));
+    variation.setBounds (right.reduced (0, s (6)));
+    dice.setBounds (controls.withSizeKeepingCentre (s (150), s (42)));
+
+    area.removeFromTop (s (14));
+    auto footer = area.removeFromBottom (s (86));
+    auto layers = area;
+    const int lw = layers.getWidth() / sub::numLayers;
+    for (int l = 0; l < sub::numLayers; ++l)
+        layerCards[l]->setBounds (layers.withX (layers.getX() + l * lw).withWidth (lw));
+    fineTune.setBounds (layers);
+
+    footer.removeFromTop (s (6));
+    for (auto [knob, label] : { std::pair { &spaceKnob, &spaceLabel }, { &sizeKnob, &sizeLabel }, { &volumeKnob, &volumeLabel } })
+    {
+        auto cell = footer.removeFromLeft (s (78));
+        label->setBounds (cell.removeFromBottom (s (20)));
+        knob->setBounds (cell.withSizeKeepingCentre (s (58), s (58)));
+    }
+    footer.removeFromLeft (s (20));
+    help.setBounds (footer.withSizeKeepingCentre (footer.getWidth(), s (30)));
+}

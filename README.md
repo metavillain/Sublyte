@@ -1,0 +1,66 @@
+# Sublyte: a calm loop synth for jamming
+
+[![Build](https://github.com/metavillain/Sublyte/actions/workflows/build.yml/badge.svg)](https://github.com/metavillain/Sublyte/actions/workflows/build.yml)
+
+Sublyte makes slow, mellow string, orchestral and ambient chord loops to play
+along with on guitar, piano or anything else. Pick a mood, roll the dice, press
+play: the loop repeats for as long as you jam, gently changing on each pass so
+it never feels stuck.
+
+> **Early days.** It builds, plays and passes its tests. The moods, sounds and
+> controls are first drafts, waiting for the owner's ears.
+
+![Sublyte](docs/screenshot.png)
+
+## What it does
+
+- **Roll a chord loop** from a mood (Calm, Hopeful, Dreamy, Wistful, Dark); the
+  key is shown and can be changed. 2 to 8 chords, 1, 2 or 4 bars each. Click any
+  chord to change it.
+- **Four layers**, each with its own switch, sound and volume: the chords, a
+  low drone, a slow arpeggio, and a floating violin melody.
+- **Real recordings blended with synthesis**: string section, solo violin,
+  upright piano and harp, each layered with a synth sound (pads, plucks, bells,
+  and a modelled *biwa*). One knob moves between real and synth.
+- **Fine-tune** any layer: tone, attack, release, width, movement, air, shape,
+  space, octave.
+- **In a DAW** it follows the DAW's tempo and play/stop. MIDI notes play live
+  over the loop.
+- Windows (VST3 + app) and Mac (AU + VST3 + app).
+
+## Download
+
+Not released yet. Builds from every change are on the
+[Actions page](https://github.com/metavillain/Sublyte/actions/workflows/build.yml)
+(open the latest green run, scroll to *Artifacts*).
+
+## Building it yourself
+
+You need Visual Studio 2022 (Windows) or Xcode (Mac), CMake 3.22 or newer, and
+Git.
+
+```
+git clone --recursive https://github.com/metavillain/Sublyte.git
+cd Sublyte
+cmake -B build
+cmake --build build --config Release
+```
+
+On Windows, `powershell -ExecutionPolicy Bypass -File bin\check.ps1` builds and
+runs every check: the audio tests through the real plugin, pluginval and UI
+snapshots.
+
+## Credits
+
+**Recordings:** [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE)
+by **Versilian Studios** (Sam Gossner), released into the public domain (CC0).
+Thank you. Sublyte uses trimmed, looped and compressed excerpts; the original
+recordings are at that link, and `tools/fetch-samples.ps1` lists exactly which
+ones.
+
+Built with [JUCE](https://juce.com).
+
+## License
+
+GNU Affero General Public License v3 (see `LICENSE`). The recordings keep their
+own CC0 dedication.
