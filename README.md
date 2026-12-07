@@ -9,6 +9,8 @@ along with on guitar, piano or anything else. Pick a mood, roll the dice, press
 play: the loop repeats for as long as you jam, gently changing on each pass so
 it never feels stuck.
 
+> **⬇️ [Download Sublyte 0.1.0](https://github.com/metavillain/Sublyte/releases/tag/v0.1.0)** for Windows or Mac.
+>
 > **Early days (0.1).** It plays and passes its tests on Windows and Mac. The
 > moods, sounds and controls are first drafts.
 
@@ -38,13 +40,16 @@ it never feels stuck.
 
 ## ⬇️ Download
 
-**[Get the latest version](https://github.com/metavillain/Sublyte/releases/latest)**: pick the
-**Windows** or **macOS** zip, unzip it, and open *READ ME FIRST.txt*. No other software needed.
+**Sublyte 0.1.0 is out:** [release page and notes](https://github.com/metavillain/Sublyte/releases/tag/v0.1.0).
+Download the zip for your computer, unzip it, and open *READ ME FIRST.txt*. No other software needed.
 
-| Platform | What you get |
-|---|---|
-| **Windows** 10 / 11 (64-bit) | app + VST3 plugin |
-| **Mac** (Apple Silicon + Intel, macOS 10.13+) | app + Audio Unit + VST3 |
+| Platform | Download | What you get |
+|---|---|---|
+| **Windows** 10 / 11 (64-bit) | [Sublyte-0.1.0-Windows.zip](https://github.com/metavillain/Sublyte/releases/download/v0.1.0/Sublyte-0.1.0-Windows.zip) (19 MB) | app + VST3 plugin |
+| **Mac** (Apple Silicon + Intel, macOS 10.13+) | [Sublyte-0.1.0-macOS.zip](https://github.com/metavillain/Sublyte/releases/download/v0.1.0/Sublyte-0.1.0-macOS.zip) (42 MB) | app + Audio Unit + VST3 |
+
+Newer versions, when there are some, are always at
+**[the latest release](https://github.com/metavillain/Sublyte/releases/latest)**.
 
 Not from a big company, so Windows and macOS warn the first time:
 **Windows:** *More info → Run anyway*. **Mac:** *System Settings → Privacy &
