@@ -34,6 +34,13 @@ it never feels stuck.
 - **Real recordings blended with synthesis**: string section, solo violin,
   upright piano and harp, each layered with a synth sound (pads, plucks, bells,
   and a modelled *biwa*). One knob moves between real and synth.
+- **More strings** *(new)*: viola section, cello section and solo cello, the
+  Chinese *erhu*, the Vietnamese *đàn tranh* (the guzheng's cousin), a bowed
+  psaltery, a medieval lyre, a Hungarian zither, and a modelled *sitar*.
+- **The Instruments panel** *(new)*: press *Instruments* at the top right and
+  switch any instrument on or off. Off, the dice never roll it and the layer
+  menus leave it out; a layer playing it changes at once. Kept on your
+  computer, for the app and every project.
 - **Fine-tune** any layer: tone, attack, release, width, movement, air, shape,
   space, octave.
 - **In a DAW** it follows the DAW's tempo and play/stop. MIDI notes play live
@@ -100,10 +107,14 @@ snapshots.
 
 **Recordings:** [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE)
 by **Versilian Studios**, recorded by Sam Gossner and Simon Dalzell, sample
-cutting by Elan Hickler (Soundemote); released into the public domain (CC0).
-Thank you. Sublyte uses trimmed, looped and compressed excerpts; the original
-recordings are at that link, and `tools/fetch-samples.ps1` lists exactly which
-ones.
+cutting by Elan Hickler (Soundemote). The đàn tranh and the bowed psaltery are
+from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL),
+also by Versilian Studios. From the [sfzinstruments](https://github.com/sfzinstruments)
+collection: the Karoryfer x bigcat cello, played by Kamila Borowiak; the
+Aliexpress erhu; Cithara Barbarica (the medieval lyre); and the Hungarian
+zither. All released into the public domain (CC0). Thank you. Sublyte uses
+trimmed, looped and compressed excerpts; the original recordings are at those
+links, and `tools/fetch-samples.ps1` lists exactly which ones.
 
 Built with [JUCE](https://juce.com).
 

@@ -3,6 +3,10 @@
 #include <SublyteData.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 
+#include <atomic>
+#include <thread>
+#include <vector>
+
 namespace
 {
 const char* findResource (const juce::String& fileName, int& size)
@@ -31,41 +35,80 @@ Loaded load()
         return out;
     }
 
-    juce::OggVorbisAudioFormat ogg;
-    int notes = 0, problems = 0;
+    // One job per note, in the manifest's order.
+    struct Job
+    {
+        int instrument = -1;
+        const char* data = nullptr;
+        int dataSize = 0;
+        sub::SampleZone zone;
+        bool ok = false;
+    };
+    std::vector<Job> jobs;
+    int problems = 0;
     juce::StringArray lines;
     lines.addLines (juce::String::fromUTF8 (manifest, size));
     for (auto& line : lines)
     {
         if (line.startsWithChar ('#') || line.trim().isEmpty()) continue;
         juce::StringArray f;
-        f.addTokens (line, "\t", "");
+        f.addTokens (line, "	", "");
         if (f.size() < 7) { ++problems; continue; }
 
-        int instrument = -1;
+        Job job;
         for (int i = 0; i < sub::numSampleInstruments; ++i)
-            if (f[0] == sub::sampleInstrumentId (i)) instrument = i;
-        int dataSize = 0;
-        const char* data = findResource (f[1], dataSize);
-        if (instrument < 0 || data == nullptr) { ++problems; continue; }
+            if (f[0] == sub::sampleInstrumentId (i)) job.instrument = i;
+        job.data = findResource (f[1], job.dataSize);
+        if (job.instrument < 0 || job.data == nullptr) { ++problems; continue; }
+        job.zone.pitch = f[2].getFloatValue();
+        job.zone.loopStart = f[5].getIntValue();
+        job.zone.loopEnd = f[6].getIntValue();
+        jobs.push_back (std::move (job));
+    }
 
+    // Decoding is most of the time it takes, and each note is its own: every
+    // core takes notes until none are left. The set comes out the same.
+    auto decode = [] (Job& job, juce::OggVorbisAudioFormat& ogg)
+    {
         std::unique_ptr<juce::AudioFormatReader> reader (
-            ogg.createReaderFor (new juce::MemoryInputStream (data, (size_t) dataSize, false), true));
-        if (reader == nullptr) { ++problems; continue; }
-
-        sub::SampleZone z;
-        z.pitch = f[2].getFloatValue();
+            ogg.createReaderFor (new juce::MemoryInputStream (job.data, (size_t) job.dataSize, false), true));
+        if (reader == nullptr) return;
+        auto& z = job.zone;
         z.sampleRate = reader->sampleRate;
         z.length = (int) reader->lengthInSamples;
         juce::AudioBuffer<float> buf ((int) juce::jmax (1u, reader->numChannels), z.length);
         reader->read (&buf, 0, z.length, 0, true, true);
-        z.left.assign (buf.getReadPointer (0), buf.getReadPointer (0) + z.length);
-        const int rch = buf.getNumChannels() > 1 ? 1 : 0;
-        z.right.assign (buf.getReadPointer (rch), buf.getReadPointer (rch) + z.length);
-        z.loopStart = juce::jlimit (0, z.length, f[5].getIntValue());
-        z.loopEnd = juce::jlimit (0, z.length, f[6].getIntValue());
+        auto toShort = [&buf, &z] (int channel, std::vector<int16_t>& dest)
+        {
+            const float* src = buf.getReadPointer (channel);
+            dest.resize ((size_t) z.length);
+            for (int i = 0; i < z.length; ++i)
+                dest[(size_t) i] = (int16_t) juce::roundToInt (juce::jlimit (-1.0f, 1.0f, src[i]) * 32767.0f);
+        };
+        toShort (0, z.left);
+        toShort (buf.getNumChannels() > 1 ? 1 : 0, z.right);
+        z.loopStart = juce::jlimit (0, z.length, z.loopStart);
+        z.loopEnd = juce::jlimit (0, z.length, z.loopEnd);
         if (z.loopEnd - z.loopStart < 64) z.loopStart = z.loopEnd = 0;
-        out.set.zones[instrument].push_back (std::move (z));
+        job.ok = true;
+    };
+    std::atomic<size_t> next { 0 };
+    auto worker = [&jobs, &next, &decode]
+    {
+        juce::OggVorbisAudioFormat ogg;
+        for (size_t j = next++; j < jobs.size(); j = next++) decode (jobs[j], ogg);
+    };
+    const int helpers = juce::jlimit (0, 15, juce::SystemStats::getNumCpus() - 1);
+    std::vector<std::thread> threads;
+    for (int t = 0; t < helpers; ++t) threads.emplace_back (worker);
+    worker();
+    for (auto& t : threads) t.join();
+
+    int notes = 0;
+    for (auto& job : jobs)
+    {
+        if (! job.ok) { ++problems; continue; }
+        out.set.zones[job.instrument].push_back (std::move (job.zone));
         ++notes;
     }
 

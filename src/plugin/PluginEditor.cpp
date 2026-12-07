@@ -217,10 +217,22 @@ LayerCard::LayerCard (SublyteProcessor& p, int l, std::function<void (int)> onFi
     setHelp (lock, "Lock the " + name.toLowerCase() + " sound: the dice keep it, with your fine-tuning.");
     setLearn (lock, ids::layerParam (l, "lock"));
 
-    for (int i = 0; i < sub::numPresets (l); ++i) sound.addItem (sub::preset (l, i).name, i + 1);
     addAndMakeVisible (sound);
-    soundAttachment = std::make_unique<ComboAttachment> (p.apvts, ids::layerParam (l, "sound"), sound);
-    setHelp (sound, "The " + name.toLowerCase() + " sound.");
+    // an item's id is its preset index + 1, whichever items the menu leaves out
+    soundBinding = std::make_unique<juce::ParameterAttachment> (
+        *p.apvts.getParameter (ids::layerParam (l, "sound")),
+        [this] (float value)
+        {
+            soundNow = juce::jlimit (0, sub::numPresets (layer) - 1, (int) std::lround (value));
+            refreshSoundMenu();
+        });
+    sound.onChange = [this]
+    {
+        if (const int id = sound.getSelectedId(); id > 0 && id - 1 != soundNow)
+            soundBinding->setValueAsCompleteGesture ((float) (id - 1));
+    };
+    soundBinding->sendInitialUpdate();
+    setHelp (sound, "The " + name.toLowerCase() + " sound. The Instruments panel chooses which ones are here.");
     setLearn (sound, ids::layerParam (l, "sound"));
 
     level.setSliderStyle (juce::Slider::LinearHorizontal);
@@ -335,6 +347,24 @@ void LayerCard::resized()
     }
 }
 
+void LayerCard::refreshSoundMenu()
+{
+    const auto on = proc.instrumentsOn();
+    std::vector<int> wanted;
+    for (int i = 0; i < sub::numPresets (layer); ++i)
+    {
+        const int instrument = sub::instrumentOf (layer, i);   // -1: Blank Synth
+        if (i == soundNow || instrument < 0 || sub::isOn (on, instrument)) wanted.push_back (i);
+    }
+    if (wanted != menuPresets)
+    {
+        menuPresets = wanted;
+        sound.clear (juce::dontSendNotification);
+        for (int i : menuPresets) sound.addItem (sub::preset (layer, i).name, i + 1);
+    }
+    sound.setSelectedId (soundNow + 1, juce::dontSendNotification);
+}
+
 void LayerCard::setLevel (float peak)
 {
     // peak to 0..1 over a 42 dB range; rises at once, falls gently
@@ -447,8 +477,260 @@ void FineTunePanel::resized()
 }
 
 // ---------------------------------------------------------------------------
+// The instrument panel (rules.md "More strings and an instrument panel")
+
+namespace
+{
+// "the Chords and the Arpeggio"
+juce::String layerList (const bool* which)
+{
+    juce::StringArray names;
+    for (int l = 0; l < sub::numLayers; ++l)
+        if (which[l]) names.add ("the " + juce::String (sub::layerName (l)));
+    if (names.size() <= 1) return names.joinIntoString ("");
+    return names.joinIntoString (", ", 0, names.size() - 1) + " and " + names[names.size() - 1];
+}
+
+// The dots: a ring for each layer that can play it, filled for the one
+// playing it now (paler while that layer is switched off).
+void drawLayerDots (juce::Graphics& g, juce::Rectangle<float> area, const bool* canPlay, const bool* playing,
+                    const bool* layerOn, float k, bool dimmed)
+{
+    const float d = 8.0f * k, step = area.getWidth() / (float) sub::numLayers;
+    for (int l = 0; l < sub::numLayers; ++l)
+    {
+        const auto c = juce::Point<float> (area.getX() + step * ((float) l + 0.5f), area.getCentreY());
+        auto colour = theme::layerColour (l);
+        if (dimmed) colour = colour.withMultipliedAlpha (0.45f);
+        if (playing[l])
+        {
+            const float a = layerOn[l] ? 1.0f : 0.45f;
+            g.setColour (colour.withMultipliedAlpha (0.22f * a));
+            g.fillEllipse (juce::Rectangle<float> (d * 2.0f, d * 2.0f).withCentre (c));
+            g.setColour (colour.withMultipliedAlpha (a));
+            g.fillEllipse (juce::Rectangle<float> (d, d).withCentre (c));
+        }
+        else if (canPlay[l])
+        {
+            g.setColour (colour.withMultipliedAlpha (0.75f));
+            g.drawEllipse (juce::Rectangle<float> (d, d).withCentre (c).reduced (0.6f * k), 1.3f * k);
+        }
+        else
+        {
+            g.setColour (theme::edge);
+            g.fillEllipse (juce::Rectangle<float> (2.5f * k, 2.5f * k).withCentre (c));
+        }
+    }
+}
+} // namespace
+
+InstrumentPanel::Row::Row (int i) : instrument (i)
+{
+    addAndMakeVisible (toggle);
+    toggle.addMouseListener (this, false);   // the row's highlight follows the mouse onto the switch and off it
+}
+
+void InstrumentPanel::Row::paint (juce::Graphics& g)
+{
+    const bool on = toggle.getToggleState();
+    auto b = getLocalBounds().toFloat();
+    if (isMouseOver (true))
+    {
+        g.setColour (theme::panelHi.withAlpha (0.7f));
+        g.fillRoundedRectangle (b, 6.0f * k);
+    }
+    b.removeFromRight ((float) toggle.getWidth() + 10.0f * k);
+    const auto dots = b.removeFromRight (56.0f * k);
+    drawLayerDots (g, dots, canPlay, playing, layerOn, k, ! on);
+    g.setColour (on ? theme::text : theme::faint);
+    g.setFont (theme::font (15.0f * k));
+    g.drawFittedText (sub::instrumentName (instrument), b.withTrimmedLeft (8.0f * k).toNearestInt(),
+                      juce::Justification::centredLeft, 1, 0.85f);
+}
+
+void InstrumentPanel::Row::resized()
+{
+    toggle.setBounds (getLocalBounds().removeFromRight (juce::roundToInt (40.0f * k)).reduced (0, juce::roundToInt (3.0f * k)));
+}
+
+InstrumentPanel::InstrumentPanel (SublyteProcessor& p) : proc (p)
+{
+    done.onClick = [this] { if (onClose) onClose(); };
+    setHelp (done, "Close the instrument list.");
+    addAndMakeVisible (done);
+
+    viewport.setViewedComponent (&list, false);
+    viewport.setScrollBarsShown (true, false);
+    addAndMakeVisible (viewport);
+
+    for (int i = 0; i < sub::numInstruments(); ++i)
+    {
+        const int group = (int) sub::instrumentGroup (i);
+        if (std::find (headingGroup.begin(), headingGroup.end(), group) == headingGroup.end())
+        {
+            headingGroup.push_back (group);
+            auto label = std::make_unique<juce::Label>();
+            styleLabel (*label, sub::groupName ((sub::InstrumentGroup) group), theme::accent);
+            list.addAndMakeVisible (*label);
+            headings.push_back (std::move (label));
+        }
+        auto row = std::make_unique<Row> (i);
+        for (int l = 0; l < sub::numLayers; ++l) row->canPlay[l] = sub::presetOf (l, i) >= 0;
+        auto* r = row.get();
+        r->toggle.onClick = [this, r]
+        {
+            const int refused = proc.setInstrumentOn (r->instrument, r->toggle.getToggleState());
+            if (refused >= 0 && onMessage)
+                onMessage (juce::String (sub::instrumentName (r->instrument)) + " stays on: it is the last instrument on for the "
+                           + juce::String (sub::layerName (refused)) + ". Turn another one on first.");
+            refresh();   // the switch shows what is on (a refused one goes back on)
+        };
+        list.addAndMakeVisible (*r);
+        rows.push_back (std::move (row));
+    }
+    // the instrument table lists each group's instruments together
+    std::sort (rows.begin(), rows.end(), [] (const auto& a, const auto& b)
+               { return (int) sub::instrumentGroup (a->instrument) < (int) sub::instrumentGroup (b->instrument)
+                        || ((int) sub::instrumentGroup (a->instrument) == (int) sub::instrumentGroup (b->instrument) && a->instrument < b->instrument); });
+    refresh();
+}
+
+InstrumentPanel::Row* InstrumentPanel::rowFor (int instrument)
+{
+    for (auto& r : rows)
+        if (r->instrument == instrument) return r.get();
+    return nullptr;
+}
+
+void InstrumentPanel::refresh()
+{
+    const auto on = proc.instrumentsOn();
+    int playing[sub::numLayers];
+    bool layerOn[sub::numLayers];
+    for (int l = 0; l < sub::numLayers; ++l)
+    {
+        playing[l] = sub::instrumentOf (l, (int) std::lround (proc.apvts.getRawParameterValue (ids::layerParam (l, "sound"))->load()));
+        layerOn[l] = proc.apvts.getRawParameterValue (ids::layerParam (l, "on"))->load() > 0.5f;
+    }
+    for (auto& r : rows)
+    {
+        bool changed = r->toggle.getToggleState() != sub::isOn (on, r->instrument);
+        r->toggle.setToggleState (sub::isOn (on, r->instrument), juce::dontSendNotification);
+        bool playingHere[sub::numLayers];
+        for (int l = 0; l < sub::numLayers; ++l)
+        {
+            playingHere[l] = playing[l] == r->instrument;
+            changed = changed || r->playing[l] != playingHere[l] || r->layerOn[l] != layerOn[l];
+            r->playing[l] = playingHere[l];
+            r->layerOn[l] = layerOn[l];
+        }
+        if (! changed && r->getProperties().contains ("help")) continue;
+        juce::String text = juce::String (sub::instrumentName (r->instrument)) + ", on " + layerList (r->canPlay) + ".";
+        if (const auto now = layerList (r->playing); now.isNotEmpty())
+            text << " Playing now on " << now << ".";
+        text << (r->toggle.getToggleState() ? " Turn it off and the dice skip it and the menus leave it out."
+                                            : " Off: the dice skip it and the menus leave it out.");
+        setHelp (*r, text);
+        r->repaint();
+    }
+}
+
+void InstrumentPanel::setScale (float s)
+{
+    k = s;
+    for (auto& r : rows) r->k = s;
+    resized();
+}
+
+void InstrumentPanel::paint (juce::Graphics& g)
+{
+    const auto b = getLocalBounds().toFloat().reduced (5.0f);
+    // a soft shadow on the side it slid out from
+    for (int i = 1; i <= 4; ++i)
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.07f));
+        g.fillRoundedRectangle (b.withTrimmedRight ((float) -i * 2.0f).translated ((float) -i, 0.0f), 14.0f);
+    }
+    g.setColour (theme::panel);
+    g.fillRoundedRectangle (b, 14.0f);
+    g.setColour (theme::accent.withAlpha (0.55f));
+    g.drawRoundedRectangle (b, 14.0f, 1.4f);
+
+    auto head = b.reduced (18.0f * k, 12.0f * k);
+    g.setColour (theme::text);
+    g.setFont (theme::font (19.0f * k, true));
+    g.drawText ("Instruments", head.removeFromTop (30.0f * k), juce::Justification::centredLeft);
+    g.setColour (theme::dim);
+    g.setFont (theme::font (13.5f * k));
+    g.drawText ("Off: the dice skip it and the menus leave it out. Kept on this computer.",
+                head.removeFromTop (20.0f * k), juce::Justification::centredLeft);
+
+    // what the dots mean, in the layers' own colours
+    auto legend = legendArea;
+    g.setFont (theme::font (13.0f * k));
+    for (int l = 0; l < sub::numLayers; ++l)
+    {
+        const float d = 8.0f * k;
+        g.setColour (theme::layerColour (l));
+        g.fillEllipse (juce::Rectangle<float> (d, d).withCentre ({ legend.getX() + d * 0.5f, legend.getCentreY() }));
+        legend.removeFromLeft (d + 5.0f * k);
+        const juce::String name = sub::layerName (l);
+        const float w = (float) juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), name) + 2.0f;
+        g.setColour (theme::dim);
+        g.drawText (name, legend.removeFromLeft (w), juce::Justification::centredLeft);
+        legend.removeFromLeft (12.0f * k);
+    }
+    g.setColour (theme::faint);
+    g.drawText ("ring: can play it    lit: playing now", legend, juce::Justification::centredRight);
+}
+
+void InstrumentPanel::resized()
+{
+    auto s = [this] (float v) { return juce::roundToInt (v * k); };
+    auto b = getLocalBounds().reduced (5).reduced (s (18), s (12));
+    auto head = b.removeFromTop (s (30));
+    done.setBounds (head.removeFromRight (s (80)).withSizeKeepingCentre (s (80), s (28)));
+    b.removeFromTop (s (20));   // the line under the title
+    legendArea = b.removeFromTop (s (24)).toFloat();
+    b.removeFromTop (s (6));
+    viewport.setBounds (b);
+
+    // Two columns, the groups taking turns: the bowed and plucked strings side
+    // by side at the top, keys and synth sounds under them.
+    const int rowH = s (23), headH = s (27), gap = s (22);
+    int height[2] = { 0, 0 };
+    for (size_t h = 0; h < headingGroup.size(); ++h)
+    {
+        int n = 0;
+        for (auto& r : rows) n += (int) sub::instrumentGroup (r->instrument) == headingGroup[h] ? 1 : 0;
+        height[h % 2] += headH + n * rowH;
+    }
+    const int tallest = std::max (height[0], height[1]);
+    const bool scrolls = tallest > viewport.getHeight();   // more instruments than fit: it scrolls
+    const int width = viewport.getWidth() - (scrolls ? viewport.getScrollBarThickness() : 0);
+    const int colW = (width - gap) / 2;
+    list.setSize (width, tallest);
+    int y[2] = { 0, 0 };
+    for (size_t h = 0; h < headingGroup.size(); ++h)
+    {
+        const int col = (int) (h % 2);
+        const int x = col * (colW + gap);
+        headings[h]->setBounds (x, y[col], colW, headH);
+        headings[h]->setFont (theme::font (14.0f * k, true));
+        headings[h]->setBorderSize ({ s (6), s (8), 0, 0 });
+        y[col] += headH;
+        for (auto& r : rows)
+            if ((int) sub::instrumentGroup (r->instrument) == headingGroup[h])
+            {
+                r->setBounds (x, y[col], colW, rowH);
+                y[col] += rowH;
+            }
+    }
+}
+
+// ---------------------------------------------------------------------------
 SublyteEditor::SublyteEditor (SublyteProcessor& p)
-    : AudioProcessorEditor (p), proc (p), fineTune (p)
+    : AudioProcessorEditor (p), proc (p), fineTune (p), instrumentPanel (p)
 {
     setLookAndFeel (&lookAndFeel);
     setWantsKeyboardFocus (false);
@@ -489,13 +771,21 @@ SublyteEditor::SublyteEditor (SublyteProcessor& p)
     {
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Sublyte",
             "A calm loop synth for jamming.\n\n"
-            "Recordings: VSCO 2 Community Edition by Versilian Studios, recorded by "
-            "Sam Gossner and Simon Dalzell, sample cutting by Elan Hickler (Soundemote). "
-            "Public domain (CC0). github.com/sgossner/VSCO-2-CE\n\n"
+            "Recordings, all public domain (CC0):\n"
+            "VSCO 2 Community Edition by Versilian Studios, recorded by Sam Gossner and "
+            "Simon Dalzell, sample cutting by Elan Hickler (Soundemote). github.com/sgossner/VSCO-2-CE\n"
+            "The Versilian Community Sample Library (dan tranh, bowed psaltery). github.com/sgossner/VCSL\n"
+            "From the sfzinstruments collection: the Karoryfer x bigcat cello, played by Kamila "
+            "Borowiak; the Aliexpress erhu; Cithara Barbarica; the Hungarian zither. github.com/sfzinstruments\n\n"
             "Built with JUCE. Licence: AGPLv3.\n\n" + SampleBank::report());
     };
     setHelp (infoButton, "About Sublyte, and the musicians whose recordings it plays.");
     addAndMakeVisible (infoButton);
+
+    instrumentsButton.setClickingTogglesState (false);
+    instrumentsButton.onClick = [this] { showInstruments (! instrumentsOpen); };
+    setHelp (instrumentsButton, "Instruments: choose which ones the dice can roll and the menus offer.");
+    addAndMakeVisible (instrumentsButton);
 
     for (int i = 0; i < sub::maxChords; ++i)
     {
@@ -558,6 +848,9 @@ SublyteEditor::SublyteEditor (SublyteProcessor& p)
     }
     fineTune.onClose = [this] { fineTune.setVisible (false); };
     addChildComponent (fineTune);
+    instrumentPanel.onClose = [this] { showInstruments (false); };
+    instrumentPanel.onMessage = [this] (const juce::String& text) { help.setText (text, juce::dontSendNotification); };
+    addChildComponent (instrumentPanel);
 
     struct K { juce::Slider* s; juce::Label* l; const juce::String* id; const char* name; const char* help; };
     for (auto k : { K { &spaceKnob, &spaceLabel, &ids::space, "Space", "Space: how much reverb you hear." },
@@ -627,6 +920,28 @@ void SublyteEditor::openFineTune (int layer)
     fineTune.showLayer (layer);
     fineTune.setVisible (true);
     fineTune.toFront (false);
+}
+
+void SublyteEditor::showInstruments (bool show, bool slide)
+{
+    instrumentsOpen = show;
+    instrumentsButton.setToggleState (show, juce::dontSendNotification);
+    if (show)
+    {
+        instrumentPanel.refresh();
+        instrumentPanel.toFront (false);
+    }
+    if (! slide) instrumentsOut = show ? 1.0f : 0.0f;
+    placeInstrumentPanel();
+}
+
+void SublyteEditor::placeInstrumentPanel()
+{
+    // eased, so it slows as it arrives
+    const float t = 1.0f - (1.0f - instrumentsOut) * (1.0f - instrumentsOut);
+    const int hiddenBy = juce::roundToInt ((1.0f - t) * (float) (getWidth() - instrumentsArea.getX()));
+    instrumentPanel.setBounds (instrumentsArea.translated (hiddenBy, 0));
+    instrumentPanel.setVisible (instrumentsOut > 0.0f);
 }
 
 void SublyteEditor::showChordMenu (int index)
@@ -852,6 +1167,19 @@ void SublyteEditor::timerCallback()
         layerCards[l]->setLevel (st.layerLevel[l].load (std::memory_order_relaxed));
         layerCards[l]->repaint();
     }
+
+    // the instruments: the menus follow the list (this Sublyte's or another's)
+    if (const int v = proc.instrumentsVersion(); v != lastInstrumentsVersion)
+    {
+        lastInstrumentsVersion = v;
+        for (auto& card : layerCards) card->refreshSoundMenu();
+    }
+    if (const float target = instrumentsOpen ? 1.0f : 0.0f; instrumentsOut != target)
+    {
+        instrumentsOut = instrumentsOpen ? juce::jmin (1.0f, instrumentsOut + 0.2f) : juce::jmax (0.0f, instrumentsOut - 0.2f);
+        placeInstrumentPanel();
+    }
+    if (instrumentPanel.isVisible()) instrumentPanel.refresh();
 }
 
 void SublyteEditor::paint (juce::Graphics& g)
@@ -900,7 +1228,9 @@ void SublyteEditor::resized()
     auto header = area.removeFromTop (s (44));
     header.removeFromLeft (s (150));
     infoButton.setBounds (header.removeFromRight (s (32)).withSizeKeepingCentre (s (30), s (30)));
-    header.removeFromRight (s (10));
+    header.removeFromRight (s (8));
+    instrumentsButton.setBounds (header.removeFromRight (s (112)).withSizeKeepingCentre (s (112), s (32)));
+    header.removeFromRight (s (14));
     auto transport = header.removeFromRight (s (210));
     dawLabel.setBounds (transport);
     playButton.setBounds (transport.removeFromLeft (s (44)));
@@ -915,6 +1245,7 @@ void SublyteEditor::resized()
 
     // the moods, in a row of their own
     area.removeFromTop (s (8));
+    const int panelTop = area.getY();   // the instrument panel's top edge
     auto moodRow = area.removeFromTop (s (34));
     const int moodW = juce::jmin (s (104), moodRow.getWidth() / sub::numMoods);
     auto moods = moodRow.withSizeKeepingCentre (moodW * sub::numMoods, s (32));
@@ -955,6 +1286,13 @@ void SublyteEditor::resized()
     for (int l = 0; l < sub::numLayers; ++l)
         layerCards[l]->setBounds (layers.withX (layers.getX() + l * lw).withWidth (lw));
     fineTune.setBounds (layers);
+
+    // the instrument panel: over the right side, from the moods down to the
+    // footer, so the help line stays in view
+    instrumentPanel.setScale (scale);
+    const int panelW = juce::jmin (instrumentPanel.preferredWidth(), getWidth() - s (40));
+    instrumentsArea = juce::Rectangle<int> (getWidth() - s (12) - panelW, panelTop, panelW, footer.getY() - panelTop);
+    placeInstrumentPanel();
 
     footer.removeFromTop (s (6));
     auto place = [&s] (juce::Slider& knob, juce::Label& label, juce::Rectangle<int> cell)

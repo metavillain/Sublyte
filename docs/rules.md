@@ -200,6 +200,73 @@ Decided by Claude within those answers, cheap to overrule:
   moods). A waiting roll that the audio stops reaching (no audio for about a
   third of a second) lands at once.
 
+## More strings and an instrument panel: SETTLED 2026-12-07
+
+The owner asked: "can you add a pop out window on the right side that lets you
+select which instruments to use, can we add more instruments like viola, cello,
+other unique stringed instruments like the erhu and guzheng?", then answered:
+
+- **The panel** chooses "what the dice can roll and what instruments will be
+  used and the ability to turn them on/off": every instrument is listed with an
+  on / off switch.
+- **Turning off an instrument a layer is playing changes that layer at once** to
+  another instrument that is on, as if the dice rolled just that layer: off
+  means you won't hear it.
+- **The layer cards' menus list only the instruments that are on.**
+- **The on / off choices are kept on this computer**, like the MIDI
+  assignments: every new Sublyte and every project uses them.
+- **New recorded instruments:** the viola section (no free solo viola exists);
+  **both** a solo cello and a cello section; the **erhu**; the **đàn tranh**
+  for the guzheng (no free guzheng recording exists; the đàn tranh is its
+  Vietnamese descendant and is named as itself); a **bowed psaltery**; a
+  **medieval lyre** (cithara); a **Hungarian zither** (citera).
+- **Sitar: modelled**, from the biwa's buzzing bridge plus sympathetic strings
+  (no free sitar recording exists).
+
+Sources, all CC0: VSCO 2 CE (viola and cello sections); VCSL by Versilian
+Studios (đàn tranh, bowed psaltery); the sfzinstruments collection: the
+Karoryfer Samples and Bigcat Instruments cello, the Aliexpress erhu (an
+inexpensive erhu played by a violinist), Cithara Barbarica, Hungarian Zither.
+
+Near miss: the first question offered the panel as *either* the dice's list
+*or* a browser for each layer's sound. The owner typed an answer that is
+neither, so what off does to a playing layer, to the menus, and where it is
+kept were asked afterwards.
+
+Decided by Claude within those answers, cheap to overrule:
+
+- **The panel slides out over the right side of the window**, from the
+  moods down to the footer, when the **Instruments** button at the top right is
+  pressed; Done or the button again slides it back (a separate window is awkward
+  inside a DAW). The help line stays in view under it.
+- **One switch per instrument**, on every layer that can play it (Harp off is
+  off on the Chords and the Arpeggio). The panel groups the instruments (bowed
+  strings, plucked strings, keys, synth sounds), shows which layers each can
+  play, and lights the ones playing now. Blank Synth is not in the panel: it is
+  where a sound is built by hand, always in the menus and never rolled.
+- **A layer's last instrument cannot be turned off**: the switch stays on and
+  the help line says why.
+- **Off beats a lock**: turning off what a locked layer plays still changes it,
+  and the layer stays locked with its new instrument.
+- **The change lands at once**, like picking from the menu; the new instrument
+  arrives as made (fine-tune back to the middle), like a rolled one. It is not
+  part of Back.
+- **A saved project opens as it was saved**, even with instruments that are
+  off on this computer. A new Sublyte's starting instruments that are off here
+  are changed the same way as turning them off.
+- **A DAW or a controller can still choose any instrument**: the sound
+  parameters keep every instrument, because DAW parameters are permanent. A
+  layer's menu shows the instrument it plays even when that one is off.
+- **Other open Sublytes** (the app, other tracks) pick up the list within a
+  second, for their menus and dice; what they play now does not change.
+- **Back to an instrument turned off since** changes that layer as turning it
+  off would; the rest of the step goes back as it was. A roll waiting for its
+  bar lands on instruments that are on.
+- **New instruments join the end of each layer's list** (invariant 1). Which
+  layers each is offered on is a placeholder (see Presets below). With more to
+  choose from, a roll picks different sounds than 0.2.0 did; saved projects
+  keep theirs, and the chords a roll gives are unchanged.
+
 ## App icon: decided by Claude 2026-12-06
 
 The owner: "also make an ico and icon". The design was chosen by Claude to
@@ -228,7 +295,10 @@ The open questions that will replace them are in `design.md`.
 | Starting state | Key D, mood Calm with its atmosphere, 4 chords of 2 bars, all four layers on | design.md #11 |
 | Mood change | Keeps the loop's chord degrees and re-reads them in the new scale; the dice are not re-rolled | design.md #11 |
 | Drone note | The key's root, low (MIDI 36 + key), sometimes with its octave on a varied pass | design.md #11 |
-| Presets | Chords: Strings, Warm Pad, Glass Pad, Piano, Harp, Blank Synth. Drone: Cello Drone, Deep Pad, Sub Hum, Blank Synth. Arpeggio: Harp, Piano, Biwa, Glass Bells, Soft Pluck, Blank Synth. Melody: Solo Violin, Violin + Air, Biwa, Glass Bells, Soft Lead, Blank Synth (`src/engine/Sounds.cpp`, append-only) | design.md #12 |
+| Presets | Chords: Strings, Warm Pad, Glass Pad, Piano, Harp, Blank Synth, Viola Section, Cello Section, Dan Tranh. Drone: Cello Drone, Deep Pad, Sub Hum, Blank Synth, Solo Cello, Cello Section. Arpeggio: Harp, Piano, Biwa, Glass Bells, Soft Pluck, Blank Synth, Dan Tranh, Medieval Lyre, Hungarian Zither, Sitar. Melody: Solo Violin, Violin + Air, Biwa, Glass Bells, Soft Lead, Blank Synth, Erhu, Solo Cello, Viola Section, Bowed Psaltery, Dan Tranh, Medieval Lyre, Hungarian Zither, Sitar (`src/engine/Sounds.cpp`, append-only). Which layers each new instrument is on, and every new preset's numbers, are Claude's | design.md #12 |
+| Sitar model | The biwa's plucked string with a broader buzzing bridge, and three silent strings an octave, a twelfth and two octaves up that it sets ringing: bridge 0.06, coupling 0.004, damping 0.3, mix 0.5 (`src/engine/Voice.cpp`) | the owner's ears |
+| Instrument groups | Bowed strings, Plucked strings, Keys and bells, Synth sounds; which group each instrument is in (`src/engine/Sounds.cpp`) | the owner |
+| Đàn tranh level | Its recordings play at 0.7 (-3 dB): they ring on longer than the other plucked ones, which are levelled over their first 0.4 s (`src/engine/Voice.cpp`) | the owner's ears |
 | Deep editor controls | Per layer: Real / Synth blend, Tone, Attack, Release, Width, Movement, Air, Shape, Space, Octave (-2..+2); every knob starts in the middle = the preset as made; "Back to the preset" | design.md #13 |
 | Arpeggio speed | Slow / Flowing / Rippling = a note every 1, 1/2, 1/4 beat | design.md #13 |
 | Keyboard / MIDI notes | Play live over the loop with the Chords layer's sound; they do not change the chords. Sustain pedal holds them. No computer-keyboard playing | design.md #10 |

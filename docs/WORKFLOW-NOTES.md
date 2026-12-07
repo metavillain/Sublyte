@@ -20,8 +20,9 @@ work.
 | Determinism | seed 12345 rolls `Em7 A Gmaj7 Bm Dadd9 Asus2 D Gadd9` and pass 5 hashes to `36dcadd39e6f8da0`, on Windows (MSVC) and macOS (Clang) |
 | The dice | over 5 moods x 7 lengths x 60 seeds: no diminished chord, no chord repeats into itself (wrapping), every chord tone in the scale, 55-85% start on the home chord |
 | Pass plans | chord and arp notes are chord tones, melody in the scale, drone on the key; variation 0 = identical passes, variation 1 = passes differ, chords never change |
-| Recordings | every instrument within 20 cents (YIN), a held note's level steady across whole loop lengths (< 1 dB), no loop-seam step > 10x the typical |
-| Synths | in tune (saw 8, pluck 12, biwa 35, bell 5 cents; the bell by its loudest partial, an octave below to three above); recording and synth partner within 10 dB |
+| Recordings | every instrument has its notes (10, the lyre 8) and plays within 20 cents (YIN), new ones included; every bowed recording's held note steady across whole loop lengths (< 1 dB) with no loop-seam step > 10x the typical; prints how long decoding them takes |
+| Synths | in tune (saw 8, pluck 12, biwa and sitar 35, bell 5 cents; the bell by its loudest partial, an octave below to three above); recording and synth partner within 10 dB (each gap printed, for balancing) |
+| Instruments on and off | every finished sound is in the panel once and on some layer; Blank Synth is not; the dice never pick one that is off and still pick one that is on; off changes the layer playing it at once, a locked one too (it stays locked), as made, not a Back step, other layers untouched; saved at once, a new Sublyte has it off and its starting sound changes; a layer's last one is refused; a saved project opens as saved; a DAW can still pick one that is off; another open Sublyte picks up the list but keeps what it plays, and its dice skip what is off; with two on, every roll moves to the other; a waiting roll and a Back land on ones that are on; the panel opens over the right side, lights what plays, its switch turns one off, the menus leave it out (Blank Synth stays, a DAW's choice shows), picking from a menu still works, the last switch stays on and the help line says why |
 | Engine | sensible level, never above full scale, silence and no hanging voices after stop, chords change on the DAW's beat at 120 and 60 BPM, mid-loop start chases the right chord, the drone is one voice across passes, MIDI plays and releases, a second run after prepare is bit-identical |
 | Saving | a rolled loop with an edited chord re-opens as the same loop (in-process) |
 | Rolling sounds | never Blank Synth, never the same sound, deterministic, every finished sound reachable; unlocked layers change and arrive as made; locked layers keep sound and tweaks; locked chords stay; Back restores chords, sounds and knobs, 20 deep; all locked = no change; locks saved |
@@ -95,6 +96,22 @@ Not automated: taste and balance, real-DAW behaviour, how the keyboard feels.
   same test, saves the whole map. Another check caught it; know which check
   owns each behaviour, and keep a test's later steps from repairing its earlier
   ones.
+
+- **`git checkout` restores a mutant only in a file with nothing else
+  uncommitted.** Mid-feature it throws away the feature. Copy the files aside
+  before planting, restore by copying back, then `touch` them (a copy keeps the
+  old timestamp and MSBuild keeps the mutant).
+- **Two safety nets hide a mutant in either.** The roll filters out instruments
+  that are off, and scheduling a change re-rolls any that is off: with the
+  roll's filter planted out every test still passed. Test what only the first
+  one gives (a roll never lands back on the sound it left), or drop it.
+- **A plucked recording is levelled over its first 0.4 s,** so one that rings on
+  (the đàn tranh) sits louder over a whole note than one that dies away (the
+  harp). Its trim is in `Voice.cpp`; re-levelling in SampleBuilder would not
+  rewrite its files, because a note's file is kept while its manifest line is
+  unchanged and the level is not in the line.
+- **Decoding 189 recordings took 1.2 s** on the first prepare, one by one. They
+  decode on every core now (about 0.35 s), in the manifest's order.
 
 ## 4. Efficiency
 

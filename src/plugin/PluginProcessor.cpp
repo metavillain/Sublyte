@@ -16,6 +16,7 @@ constexpr uint32_t firstSeed = 1;   // a new Sublyte always starts on the same l
 SublyteProcessor::SublyteProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "PARAMS", createParameterLayout()),
+      instruments (InstrumentChoices::defaultFile()),
       midiMap (MidiMap::defaultFile())
 {
     auto raw = [this] (const juce::String& id) { return apvts.getRawParameterValue (id); };
@@ -69,6 +70,10 @@ SublyteProcessor::SublyteProcessor()
 
     for (auto& s : chordSlots) s = 0;
     rollDiceWithSeed (firstSeed);
+    // rules.md "More strings and an instrument panel": a new Sublyte's starting
+    // instruments that are off on this computer change, as turning them off
+    // would (a project that opens afterwards is played as it was saved)
+    moveOffInstruments (firstSeed);
     startTimerHz (30);
 }
 
@@ -158,6 +163,76 @@ void SublyteProcessor::restore (const Snapshot& s)
 }
 
 // ---------------------------------------------------------------------------
+// Instruments on and off (rules.md "More strings and an instrument panel")
+
+bool SublyteProcessor::layerHasInstrumentOn (int layer, sub::InstrumentMask on) const
+{
+    for (int p = 0; p < sub::numPresets (layer); ++p)
+        if (sub::isOn (on, sub::instrumentOf (layer, p))) return true;
+    return false;
+}
+
+bool SublyteProcessor::changeIfOff (Snapshot& s, int layer, uint32_t changeSeed) const
+{
+    const auto on = instruments.mask();
+    const int current = (int) s.sound[layer];
+    const int instrument = sub::instrumentOf (layer, current);
+    if (instrument < 0 || sub::isOn (on, instrument)) return false;   // Blank Synth is not an instrument
+    const int next = sub::rollSound (layer, current, changeSeed, on);
+    if (next == current) return false;   // nothing on to change to (a list edited by hand)
+    // it arrives as made, as a rolled sound does
+    s.sound[layer] = (float) next;
+    for (int k = 0; k < 9; ++k) s.knobs[layer][k] = 0.5f;
+    s.octave[layer] = 0.0f;
+    return true;
+}
+
+void SublyteProcessor::moveOffInstruments (uint32_t changeSeed)
+{
+    // A roll or Back waiting for its bar lands on instruments that are on.
+    commitIfInPlace();
+    if (takeBackWaiting())
+    {
+        while (readingPending.load()) std::this_thread::yield();
+        for (int l = 0; l < sub::numLayers; ++l)
+            if (pending.touches (l)) changeIfOff (pending, l, changeSeed + (uint32_t) l);
+        pendingState.store (waitingForBar);
+    }
+
+    // What plays now changes at once, a locked layer too (it stays locked).
+    // Not a step Back can undo.
+    auto now = snapshot();
+    for (int l = 0; l < sub::numLayers; ++l)
+    {
+        if (! changeIfOff (now, l, changeSeed + (uint32_t) l)) continue;
+        setPlain (ids::layerParam (l, "sound"), now.sound[l]);
+        setPlain (ids::layerParam (l, "octave"), now.octave[l]);
+        for (int k = 0; k < 9; ++k) setPlain (ids::layerParam (l, knobNames[k]), now.knobs[l][k]);
+    }
+}
+
+int SublyteProcessor::setInstrumentOn (int instrument, bool on)
+{
+    if (instrument < 0 || instrument >= sub::numInstruments() || isInstrumentOn (instrument) == on) return -1;
+    if (! on)
+    {
+        // every layer keeps at least one instrument on
+        const auto after = instruments.mask() & ~((sub::InstrumentMask) 1 << instrument);
+        for (int l = 0; l < sub::numLayers; ++l)
+            if (sub::presetOf (l, instrument) >= 0 && ! layerHasInstrumentOn (l, after)) return l;
+    }
+    instruments.set (instrument, on);
+    ++instrumentsChanged;
+    if (! on)
+    {
+        uint32_t s = 0;
+        while (s == 0) s = (uint32_t) juce::Random::getSystemRandom().nextInt();
+        moveOffInstruments (s);
+    }
+    return -1;
+}
+
+// ---------------------------------------------------------------------------
 // Rolls and Back, landing on the next bar (rules.md "MIDI control")
 
 SublyteProcessor::Waiting SublyteProcessor::waiting() const
@@ -166,8 +241,14 @@ SublyteProcessor::Waiting SublyteProcessor::waiting() const
     return pendingIsBack ? Waiting::back : Waiting::roll;
 }
 
-void SublyteProcessor::schedule (const Snapshot& target, bool isBack, std::vector<Snapshot> popped)
+void SublyteProcessor::schedule (const Snapshot& wanted, bool isBack, std::vector<Snapshot> popped)
 {
+    // Back can reach an instrument that has been turned off since: it changes
+    // as turning it off would have (the history keeps it, for when it is on again)
+    auto target = wanted;
+    for (int l = 0; l < sub::numLayers; ++l)
+        if (target.touches (l)) changeIfOff (target, l, target.seed + (uint32_t) l);
+
     if (! engine.status.playing.load())
     {
         restore (target);   // stopped: at once
@@ -231,7 +312,7 @@ void SublyteProcessor::rollWithSeed (uint32_t s)
     for (int l = 0; l < sub::numLayers; ++l)
     {
         if (isLocked (l)) continue;
-        next.sound[l] = (float) sub::rollSound (l, (int) before.sound[l], s);
+        next.sound[l] = (float) sub::rollSound (l, (int) before.sound[l], s, instruments.mask());
         // a rolled sound arrives as made
         for (int k = 0; k < 9; ++k) next.knobs[l][k] = 0.5f;
         next.octave[l] = 0.0f;
@@ -419,6 +500,9 @@ void SublyteProcessor::handlePendingActions()
     {
         ticksSinceFileCheck = 0;
         if (midiMap.reloadIfChanged()) rebuildSourceTable();
+        // the instrument list: for the menus and the dice from now on; what
+        // plays here does not change (rules.md "More strings and an instrument panel")
+        if (instruments.reloadIfChanged()) ++instrumentsChanged;
     }
 }
 

@@ -1,4 +1,5 @@
-// SampleBuilder: turns the raw VSCO 2 CE recordings into Sublyte's sample set.
+// SampleBuilder: turns the raw CC0 recordings (VSCO 2 CE, VCSL, sfzinstruments;
+// tools/fetch-samples.ps1 lists them) into Sublyte's sample set.
 //
 //   SampleBuilder <raw dir> <out dir>
 //
@@ -7,15 +8,19 @@
 //
 // For every recording it
 //   1. checks the pitch against the file name with a YIN pitch detector. The
-//      library names octaves two ways (the string sections call middle C "C3",
-//      the solo violin calls it "C4"), so the detector picks the octave and
-//      measures the tuning; Sublyte plays from the measured pitch;
+//      libraries name octaves several ways (the string sections call middle C
+//      "C3", the solo violin calls it "C4"), so the detector picks the octave
+//      and measures the tuning; Sublyte plays from the measured pitch. A
+//      folder names every file the same way, so the octave most of its files
+//      measure in is the one each file is then measured in (a strong overtone
+//      can fool the first, wider look by an octave);
 //   2. trims the silence before the note;
 //   3. sustained instruments: bakes a crossfade loop into the sustain, so a
 //      held chord can last as long as the loop does without a click;
 //      plucked ones: cuts the tail and fades it out;
 //   4. levels the notes so a chord is even across the keyboard;
-//   5. writes Ogg Vorbis plus one line of assets/samples/manifest.txt.
+//   5. writes Ogg Vorbis plus one line of assets/samples/manifest.txt (a note
+//      whose line is the same as last time keeps its file).
 //
 // The manifest is the contract between this tool and src/plugin/SampleBank.cpp:
 //   instrument <TAB> file <TAB> pitch (MIDI, fractional) <TAB> sample rate
@@ -30,6 +35,7 @@
 #include <cmath>
 #include <iostream>
 #include <map>
+#include <set>
 #include <vector>
 
 namespace
@@ -50,13 +56,28 @@ struct Instrument
 
 // The string section is three recordings joined by register: cellos low,
 // violas in the middle, violins on top (MIDI ranges, half-open).
+// rules.md "More strings and an instrument panel" adds the rest (append only).
 const Instrument instruments[] = {
-    { "strings", "Strings/Cello Section/susvib",   "_v1_1", true,  0.0,  55.0, 0.0 },
-    { "strings", "Strings/Viola Section/susvib",   "_v1_",  true,  55.0, 67.0, 0.0 },
-    { "strings", "Strings/Violin Section/susVib",  "_v1",   true,  67.0, 128.0, 0.0 },
-    { "violin",  "Strings/Solo Violin/Arco Vib",   "_p",    true,  0.0,  128.0, 0.0 },
-    { "harp",    "Strings/Harp",                   "",      false, 38.0, 92.0, 4.0 },
-    { "piano",   "Keys/Upright Piano",             "dyn1_", false, 33.0, 96.0, 4.5 },
+    { "strings",  "Strings/Cello Section/susvib",   "_v1_1", true,  0.0,  55.0, 0.0 },
+    { "strings",  "Strings/Viola Section/susvib",   "_v1_",  true,  55.0, 67.0, 0.0 },
+    { "strings",  "Strings/Violin Section/susVib",  "_v1",   true,  67.0, 128.0, 0.0 },
+    { "violin",   "Strings/Solo Violin/Arco Vib",   "_p",    true,  0.0,  128.0, 0.0 },
+    { "harp",     "Strings/Harp",                   "",      false, 38.0, 92.0, 4.0 },
+    { "piano",    "Keys/Upright Piano",             "dyn1_", false, 33.0, 96.0, 4.5 },
+    { "violas",   "Strings/Viola Section/susvib",   "_v1_",  true,  0.0,  128.0, 0.0 },
+    { "cellos",   "Strings/Cello Section/susvib",   "_v1_1", true,  0.0,  128.0, 0.0 },
+    { "cello",    "cello/Samples/sus",              "_mf_d", true,  0.0,  128.0, 0.0 },
+    { "erhu",     "erhu/Samples/sus",               "_rr1",  true,  0.0,  128.0, 0.0 },
+    { "dantranh", "VCSL/Chordophones/Zithers/Dan Tranh/Normal", "_mf_1", false, 0.0, 128.0, 4.0 },
+    { "psaltery", "VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow", "", true, 0.0, 128.0, 0.0 },
+    { "lyre",     "cithara/Samples/finger",         "_rr1",  false, 0.0,  128.0, 4.0 },
+    { "zither",   "zither/Samples/mel",             "_rr1",  false, 0.0,  128.0, 3.5 },
+};
+
+// Recordings left out, and why. The notes either side cover their spot.
+const char* const leftOut[][2] = {
+    { "cithara_b5_finger_rr1.wav",   "it sounds near A5, not the B5 its name says" },
+    { "prime_zither_c7_mel_rr1.flac", "more than half a semitone flat; the B6 below covers it" },
 };
 
 constexpr double loopStartSec  = 1.0;   // after the bow attack has settled
@@ -70,10 +91,12 @@ constexpr int oggQualityIndex  = 5;     // "160 kbps"
 
 // ---------------------------------------------------------------------------
 
-int noteToMidi (const String& token)
+int noteToMidi (const String& rawToken)
 {
-    // "F#3" -> 54, using C4 = 60. Returns -1 if the token is not a note.
-    if (token.length() < 2) return -1;
+    // "F#3" -> 54, using C4 = 60; "eb5" and "Eb5" alike. Returns -1 if the token
+    // is not a note.
+    if (rawToken.length() < 2) return -1;
+    const String token = rawToken.substring (0, 1).toUpperCase() + rawToken.substring (1);
     const String names = "C D EF G A B";
     auto pc = names.indexOfChar (token[0]);
     if (pc < 0 || token[0] == ' ') return -1;
@@ -100,12 +123,13 @@ int pitchFromName (const File& f)
 }
 
 // YIN (de Cheveigné & Kawahara 2002) on one window, searching periods within
-// an octave and a bit either side of the expected one. Returns Hz or 0.
-double yin (const std::vector<float>& x, int start, double sr, double expectedHz)
+// `range` times the expected one either way (2.3: an octave and a bit; 1.4:
+// this octave only). Returns Hz or 0.
+double yin (const std::vector<float>& x, int start, double sr, double expectedHz, double range)
 {
     const double expectedPeriod = sr / expectedHz;
-    const int tauMax = (int) std::ceil (expectedPeriod * 2.3);
-    const int tauMin = std::max (2, (int) std::floor (expectedPeriod / 2.3));
+    const int tauMax = (int) std::ceil (expectedPeriod * range);
+    const int tauMin = std::max (2, (int) std::floor (expectedPeriod / range));
     const int w = std::max (2048, tauMax);
     if (start + w + tauMax >= (int) x.size()) return 0.0;
 
@@ -159,6 +183,52 @@ double yin (const std::vector<float>& x, int start, double sr, double expectedHz
 
 double hzToMidi (double hz) { return 69.0 + 12.0 * std::log2 (hz / 440.0); }
 
+// The median of five windows after the attack, as a fractional MIDI note; -1 if
+// no pitch was found.
+double measurePitch (const std::vector<float>& mono, int onset, double sr, double expectedMidi, double range)
+{
+    const double expectedHz = 440.0 * std::pow (2.0, (expectedMidi - 69.0) / 12.0);
+    std::vector<double> found;
+    for (int k = 0; k < 5; ++k)
+        if (auto hz = yin (mono, onset + (int) ((0.25 + 0.15 * k) * sr), sr, expectedHz, range); hz > 0.0)
+            found.push_back (hz);
+    if (found.empty()) return -1.0;
+    std::sort (found.begin(), found.end());
+    return hzToMidi (found[found.size() / 2]);
+}
+
+// One recording, read as stereo, with its mono mix, peak and onset (the first
+// sample above -34 dB of the peak).
+struct Audio
+{
+    juce::AudioBuffer<float> in;
+    std::vector<float> mono;
+    double sr = 0.0;
+    float peak = 0.0f;
+    int onset = 0;
+};
+
+bool readAudio (juce::AudioFormatManager& formats, const File& f, Audio& a)
+{
+    std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (f));
+    if (! reader) return false;
+    a.sr = reader->sampleRate;
+    const int len = (int) reader->lengthInSamples;
+    a.in.setSize (2, len);
+    reader->read (&a.in, 0, len, 0, true, true);
+    if (reader->numChannels == 1) a.in.copyFrom (1, 0, a.in, 0, 0, len);
+    a.mono.assign ((size_t) len, 0.0f);
+    a.peak = 0.0f;
+    for (int i = 0; i < len; ++i)
+    {
+        a.mono[(size_t) i] = 0.5f * (a.in.getSample (0, i) + a.in.getSample (1, i));
+        a.peak = std::max (a.peak, std::abs (a.mono[(size_t) i]));
+    }
+    a.onset = 0;
+    while (a.onset < len && std::abs (a.mono[(size_t) a.onset]) < a.peak * 0.02f) ++a.onset;
+    return true;
+}
+
 struct Result
 {
     String instrument, file, source;
@@ -194,8 +264,23 @@ int main (int argc, char* argv[])
         return 100;
     }
     outDir.createDirectory();
-    for (auto& old : outDir.findChildFiles (File::findFiles, false, "*.ogg"))
-        old.deleteFile();
+
+    // A note that comes out exactly as last time keeps its file: an Ogg stream
+    // gets a new random serial number each time it is written, so writing it
+    // again would change every file's bytes for nothing.
+    std::set<String> lastTime;
+    {
+        juce::StringArray lines;
+        lines.addLines (outDir.getChildFile ("manifest.txt").loadFileAsString());
+        for (auto& l : lines)
+            if (! l.startsWithChar ('#') && l.trim().isNotEmpty()) lastTime.insert (l.trimEnd());
+    }
+    auto lineOf = [] (const Result& r)
+    {
+        return r.instrument + "\t" + r.file + "\t" + String (r.pitch, 3) + "\t" + String (r.sampleRate, 0) + "\t"
+             + String (r.length) + "\t" + String (r.loopStart) + "\t" + String (r.loopEnd) + "\t" + r.source;
+    };
+    int kept = 0;
 
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
@@ -207,9 +292,14 @@ int main (int argc, char* argv[])
 
     std::cout << "instrument  source                                   name   measured  cents   snr dB  length s\n";
 
-    for (auto& inst : instruments)
+    // Every recording to build, in order.
+    struct Job { int entry; File file; int named; };
+    std::vector<Job> jobs;
+    for (int entry = 0; entry < (int) std::size (instruments); ++entry)
     {
-        auto files = rawDir.getChildFile (inst.folder).findChildFiles (File::findFiles, false, "*.wav");
+        const auto& inst = instruments[entry];
+        auto files = rawDir.getChildFile (inst.folder).findChildFiles (File::findFiles, false, "*.wav;*.flac");
+        if (files.isEmpty()) { std::cout << "  ! no recordings in " << inst.folder << "\n"; ++pitchErrors; }
         files.sort();
         for (auto& f : files)
         {
@@ -217,67 +307,92 @@ int main (int argc, char* argv[])
                 continue;
             const int named = pitchFromName (f);
             if (named < 0) { std::cout << "  ? no note in name: " << f.getFileName() << "\n"; continue; }
+            bool skip = false;
+            for (auto& [name, why] : leftOut)
+                if (f.getFileName() == name) { std::cout << "  - left out: " << name << ": " << why << "\n"; skip = true; }
+            if (! skip) jobs.push_back ({ entry, f, named });
+        }
+    }
 
-            std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (f));
-            if (! reader) { std::cout << "  ! unreadable: " << f.getFileName() << "\n"; ++pitchErrors; continue; }
+    // 1a. How each folder names its octaves: measured over an octave and a bit
+    // either side of every name, the most common distance from the name wins.
+    // A few notes come out an octave out (a strong overtone fools the search);
+    // the vote outnumbers them.
+    std::map<int, std::map<int, int>> votes;   // entry -> octaves from the name -> how many
+    std::map<size_t, double> firstPitch;        // job -> what the wide look measured
+    std::map<size_t, int> firstLook;            // job -> octaves from the name
+    for (size_t jobIndex = 0; jobIndex < jobs.size(); ++jobIndex)
+    {
+        Audio audio;
+        const auto& job = jobs[jobIndex];
+        if (! readAudio (formats, job.file, audio) || audio.peak <= 0.0f) continue;
+        const double m = measurePitch (audio.mono, audio.onset, audio.sr, job.named, 2.3);
+        if (m < 0.0) continue;
+        firstPitch[jobIndex] = m;
+        firstLook[jobIndex] = (int) std::round ((m - job.named) / 12.0);
+        ++votes[job.entry][firstLook[jobIndex]];
+    }
+    std::map<int, int> usualOctaves;
+    for (auto& [entry, counts] : votes)
+    {
+        int most = -1;
+        for (auto& [octaves, count] : counts)
+            if (count > most) { most = count; usualOctaves[entry] = octaves; }
+    }
 
-            const double sr = reader->sampleRate;
-            const int len = (int) reader->lengthInSamples;
-            juce::AudioBuffer<float> in (2, len);
-            reader->read (&in, 0, len, 0, true, true);
-            if (reader->numChannels == 1) in.copyFrom (1, 0, in, 0, 0, len);
+    for (size_t jobIndex = 0; jobIndex < jobs.size(); ++jobIndex)
+    {
+        const auto& job = jobs[jobIndex];
+        const auto& inst = instruments[job.entry];
+        const auto& f = job.file;
+        const int named = job.named;
 
-            std::vector<float> mono ((size_t) len);
-            float peak = 0.0f;
-            for (int i = 0; i < len; ++i)
-            {
-                mono[(size_t) i] = 0.5f * (in.getSample (0, i) + in.getSample (1, i));
-                peak = std::max (peak, std::abs (mono[(size_t) i]));
-            }
-            if (peak <= 0.0f) { std::cout << "  ! silent: " << f.getFileName() << "\n"; ++pitchErrors; continue; }
+        Audio audio;
+        if (! readAudio (formats, f, audio)) { std::cout << "  ! unreadable: " << f.getFileName() << "\n"; ++pitchErrors; continue; }
+        if (audio.peak <= 0.0f) { std::cout << "  ! silent: " << f.getFileName() << "\n"; ++pitchErrors; continue; }
+        const auto& in = audio.in;
+        const auto& mono = audio.mono;
+        const double sr = audio.sr;
+        const int len = in.getNumSamples();
+        const float peak = audio.peak;
+        const int onset = audio.onset;
 
-            // 2. Trim: 5 ms before the first sample above -34 dB of the peak.
-            int onset = 0;
-            while (onset < len && std::abs (mono[(size_t) onset]) < peak * 0.02f) ++onset;
-            const int start = std::max (0, onset - (int) (0.005 * sr));
-            const float noise = onset > 64 ? rms (in, 0, onset - 32) : 0.0f;
-            const double snr = noise > 0.0f ? 20.0 * std::log10 (peak / noise) : 99.0;
+        // 2. Trim: 5 ms before the onset.
+        const int start = std::max (0, onset - (int) (0.005 * sr));
+        const float noise = onset > 64 ? rms (in, 0, onset - 32) : 0.0f;
+        const double snr = noise > 0.0f ? 20.0 * std::log10 (peak / noise) : 99.0;
 
-            // 1. Pitch: median of five windows after the attack.
-            const double namedHz = 440.0 * std::pow (2.0, (named - 69) / 12.0);
-            std::vector<double> found;
-            for (int k = 0; k < 5; ++k)
-                if (auto hz = yin (mono, onset + (int) ((0.25 + 0.15 * k) * sr), sr, namedHz); hz > 0.0)
-                    found.push_back (hz);
-            double pitch = named;
-            bool disagrees = false;
-            String note;
-            if (found.empty())
-            {
-                note = "  (no pitch found, using name)";
-            }
-            else
-            {
-                std::sort (found.begin(), found.end());
-                const double measured = hzToMidi (found[found.size() / 2]);
-                const double octaves = std::round ((measured - named) / 12.0);
-                const double offBy = measured - (named + 12.0 * octaves);
-                if (std::abs (offBy) > 0.5)
-                {
-                    note = "  !! pitch disagrees with name";
-                    disagrees = true;
-                    pitch = named + 12.0 * octaves;
-                }
-                else
-                {
-                    pitch = measured;
-                }
-            }
-            if (pitch < inst.minPitch || pitch >= inst.maxPitch)
-                continue;   // outside this instrument's range: not shipped, so not a problem
-            if (disagrees)
-                ++pitchErrors;
+        // 1b. Pitch: the wide look's, when it landed in the octave the folder's
+        // names put it in; otherwise measured again, within that octave only.
+        const int octaves = usualOctaves.count (job.entry) > 0 ? usualOctaves[job.entry] : 0;
+        const double expected = named + 12.0 * octaves;
+        const bool agrees = firstLook.count (jobIndex) > 0 && firstLook[jobIndex] == octaves;
+        const double measured = agrees ? firstPitch[jobIndex] : measurePitch (mono, onset, sr, expected, 1.4);
+        double pitch = expected;
+        bool disagrees = false;
+        String note;
+        if (firstLook.count (jobIndex) > 0 && ! agrees)
+            note << "  (measured " << (firstLook[jobIndex] - octaves) << " octave(s) out at first; checked in its folder's octave)";
+        if (measured < 0.0)
+        {
+            note << "  !! no pitch found in its folder's octave";
+            disagrees = true;
+        }
+        else if (std::abs (measured - expected) > 0.5)
+        {
+            note << "  !! measured " << String (measured, 2) << ", which disagrees with the name";
+            disagrees = true;
+        }
+        else
+        {
+            pitch = measured;
+        }
+        if (pitch < inst.minPitch || pitch >= inst.maxPitch)
+            continue;   // outside this instrument's range: not shipped, so not a problem
+        if (disagrees)
+            ++pitchErrors;
 
+        {
             Result r;
             r.instrument = inst.id;
             r.source = f.getRelativePathFrom (rawDir).replaceCharacter ('\\', '/');
@@ -351,22 +466,28 @@ int main (int argc, char* argv[])
             }
             r.length = out.getNumSamples();
 
-            // 5. Write.
+            // 5. Write, unless last time's file is this one.
             auto dest = outDir.getChildFile (r.file);
-            dest.deleteFile();
-            std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (dest);
-            auto writer = ogg.createWriterFor (stream, juce::AudioFormatWriterOptions{}
-                                                           .withSampleRate (sr)
-                                                           .withNumChannels (2)
-                                                           .withBitsPerSample (16)
-                                                           .withQualityOptionIndex (oggQualityIndex));
-            if (writer == nullptr || ! writer->writeFromAudioSampleBuffer (out, 0, out.getNumSamples()))
+            if (dest.existsAsFile() && lastTime.count (lineOf (r)) > 0)
             {
-                std::cout << "  ! could not write " << r.file << "\n";
-                ++pitchErrors;
-                continue;
+                ++kept;
             }
-            writer.reset();
+            else
+            {
+                dest.deleteFile();
+                std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (dest);
+                auto writer = ogg.createWriterFor (stream, juce::AudioFormatWriterOptions{}
+                                                               .withSampleRate (sr)
+                                                               .withNumChannels (2)
+                                                               .withBitsPerSample (16)
+                                                               .withQualityOptionIndex (oggQualityIndex));
+                if (writer == nullptr || ! writer->writeFromAudioSampleBuffer (out, 0, out.getNumSamples()))
+                {
+                    std::cout << "  ! could not write " << r.file << "\n";
+                    ++pitchErrors;
+                    continue;
+                }
+            }
             totalFrames += r.length;
 
             std::cout << String (inst.id).paddedRight (' ', 12)
@@ -389,20 +510,28 @@ int main (int argc, char* argv[])
 
     String manifest;
     manifest << "# Sublyte sample set, written by tools/SampleBuilder.cpp. Do not edit by hand.\n"
-             << "# Recordings: VSCO 2 Community Edition, Versilian Studios (Sam Gossner); upright piano\n"
-             << "# by Simon Dalzell (Ivy Audio). CC0 1.0. https://github.com/sgossner/VSCO-2-CE\n"
+             << "# Recordings, all CC0 1.0 (public domain):\n"
+             << "#   VSCO 2 Community Edition, Versilian Studios (Sam Gossner); upright piano by Simon Dalzell\n"
+             << "#   (Ivy Audio). https://github.com/sgossner/VSCO-2-CE\n"
+             << "#   Versilian Community Sample Library (dan tranh, bowed psaltery). https://github.com/sgossner/VCSL\n"
+             << "#   sfzinstruments: the Aliexpress erhu; the Karoryfer x bigcat cello, played by Kamila Borowiak;\n"
+             << "#   Cithara Barbarica; the Hungarian zither. https://github.com/sfzinstruments\n"
              << "# instrument\tfile\tpitch\tsampleRate\tlength\tloopStart\tloopEnd\tsource\n";
     for (auto& r : results)
-        manifest << r.instrument << "\t" << r.file << "\t" << String (r.pitch, 3) << "\t"
-                 << String (r.sampleRate, 0) << "\t" << r.length << "\t" << r.loopStart << "\t"
-                 << r.loopEnd << "\t" << r.source << "\n";
+        manifest << lineOf (r) << "\n";
     outDir.getChildFile ("manifest.txt").replaceWithText (manifest, false, false, "\n");
+
+    // files no note uses any more
+    std::set<String> used;
+    for (auto& r : results) used.insert (r.file);
+    for (auto& f : outDir.findChildFiles (File::findFiles, false, "*.ogg"))
+        if (used.count (f.getFileName()) == 0) f.deleteFile();
 
     int64_t bytes = 0;
     for (auto& f : outDir.findChildFiles (File::findFiles, false, "*.ogg"))
         bytes += f.getSize();
-    std::cout << "\n" << results.size() << " samples, " << String (bytes / 1048576.0, 1) << " MB on disk, "
-              << String (totalFrames * 2 * 4 / 1048576.0, 1) << " MB in memory as float; "
+    std::cout << "\n" << results.size() << " samples (" << kept << " unchanged), " << String (bytes / 1048576.0, 1)
+              << " MB on disk, " << String (totalFrames * 2 * 2 / 1048576.0, 1) << " MB in memory (16-bit); "
               << pitchErrors << " problem(s)\n";
     return pitchErrors;
 }

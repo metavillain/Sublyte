@@ -1,5 +1,6 @@
 #include "Voice.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace sub
@@ -15,6 +16,19 @@ constexpr int controlInterval = 16;    // samples between pitch / filter updates
 constexpr float padTrim = 0.28f;
 constexpr float pluckTrim = 0.55f;
 constexpr float bellTrim = 0.45f;
+
+// A plucked recording is levelled over its first 0.4 s. The đàn tranh's steel
+// strings ring on far longer than the harp's, so over a whole note it sat 3 dB
+// above the harp and 11 dB above its synth partner.
+float recordingTrim (int sample) { return sample == danTranhSample ? 0.7f : 1.0f; }
+
+// The sitar (PLACEHOLDER numbers, design.md #12: waiting for the owner's ears):
+// how far its bridge shortens the string, how strongly the played string drives
+// the sympathetic ones, their damping, and how much of them is heard.
+constexpr float sitarBridge = 0.06f;
+constexpr float sympCoupling = 0.004f;
+constexpr float sympDamp = 0.3f;
+constexpr float sympathyMix = 0.5f;
 
 float panLeft (float p)  { return std::cos ((p + 1.0f) * pi * 0.25f) * 1.41421356f; }
 float panRight (float p) { return std::sin ((p + 1.0f) * pi * 0.25f) * 1.41421356f; }
@@ -32,6 +46,7 @@ void Voice::prepare (float sampleRate)
 {
     sr = sampleRate;
     ks.assign ((size_t) ksSize, 0.0f);
+    symp.assign ((size_t) (numSympathetic * sympSize), 0.0f);
     active = false;
     note = -1;
 }
@@ -72,7 +87,8 @@ void Voice::start (int n, float velocity, const SoundSettings* s, const SampleSe
     airFilter.reset();
 
     // pluck: a burst of filtered noise, plucked about a seventh of the way along
-    if (s->synth == SynthKind::pluck && s->synthMix > 0.0f)
+    const bool plucked = s->synth == SynthKind::pluck || s->synth == SynthKind::sitar;
+    if (plucked && s->synthMix > 0.0f)
     {
         ksPeriod = std::min ((float) (ksSize - 8), sr / baseHz);
         const int len = (int) std::ceil (ksPeriod);
@@ -98,6 +114,21 @@ void Voice::start (int n, float velocity, const SoundSettings* s, const SampleSe
         bodyHigh.set (420.0f, 2.5f, sr);
         bodyLow.reset();
         bodyHigh.reset();
+    }
+
+    // sitar: three silent strings an octave, a twelfth and two octaves up,
+    // which the played string sets ringing; they ring on a little longer
+    if (s->synth == SynthKind::sitar && s->synthMix > 0.0f)
+    {
+        const float ratios[numSympathetic] = { 2.0f, 3.0f, 4.0f };
+        for (int i = 0; i < numSympathetic; ++i)
+        {
+            sympPeriod[i] = std::min ((float) (sympSize - 8), sr / (baseHz * ratios[i]));
+            sympPrev[i] = 0.0f;
+        }
+        std::fill (symp.begin(), symp.end(), 0.0f);
+        sympWrite = 0;
+        sympGain = std::exp (-6.9078f / (baseHz * 2.0f * std::max (0.2f, s->decay * 1.5f)));
     }
 
     // bell
@@ -154,8 +185,10 @@ float Voice::renderPluck (float pitchRatio)
     const auto& s = *settings;
     float d = ksPeriod / pitchRatio - ksDamp;
     // sawari: the string touches the biwa's curved bridge on one side of its
-    // swing, which shortens it for that moment: a bright, buzzing sustain.
-    d *= 1.0f - s.shape * 0.025f * std::clamp (std::max (0.0f, ksPrev) * 4.0f, 0.0f, 1.0f);
+    // swing, which shortens it for that moment: a bright, buzzing sustain. The
+    // sitar's bridge (jawari) is broader, so it buzzes more.
+    const float bridge = s.synth == SynthKind::sitar ? sitarBridge : 0.025f;
+    d *= 1.0f - s.shape * bridge * std::clamp (std::max (0.0f, ksPrev) * 4.0f, 0.0f, 1.0f);
     const float rp = (float) ksWrite - d;
     const int i0 = (int) std::floor (rp);
     const float frac = rp - (float) i0;
@@ -171,6 +204,26 @@ float Voice::renderPluck (float pitchRatio)
     bodyLow.process (dcY, &low);
     bodyHigh.process (dcY, &high);
     return dcY + 0.25f * low + 0.15f * high;
+}
+
+float Voice::renderSympathetic (float in)
+{
+    constexpr int mask = sympSize - 1;
+    float out = 0.0f;
+    for (int i = 0; i < numSympathetic; ++i)
+    {
+        float* line = symp.data() + i * sympSize;
+        const float rp = (float) sympWrite - (sympPeriod[i] - sympDamp);
+        const int i0 = (int) std::floor (rp);
+        const float frac = rp - (float) i0;
+        const float y = line[i0 & mask] * (1.0f - frac) + line[(i0 + 1) & mask] * frac;
+        const float filtered = y + (sympPrev[i] - y) * sympDamp;
+        sympPrev[i] = y;
+        line[sympWrite & mask] = filtered * sympGain + in * sympCoupling;
+        out += y;
+    }
+    ++sympWrite;
+    return out;
 }
 
 float Voice::renderBell (float pitchRatio)
@@ -193,6 +246,7 @@ void Voice::render (float* L, float* R, int n)
     const bool useSample = ! sampleDone && s.sampleMix > 0.0f && zone != nullptr;
     const bool useSynth = s.synth != SynthKind::none && s.synthMix > 0.0f;
     const float gain = velocityGain * s.gain;
+    const float sampleLevel = s.sampleMix * recordingTrim (s.sample);
 
     float pitchRatio = 1.0f, samplePitchRatio = 1.0f;
     float gl = panLeft (pan), gr = panRight (pan);
@@ -239,18 +293,18 @@ void Voice::render (float* L, float* R, int n)
             const auto& z = *zone;
             const int i1 = (int) samplePos;
             const float f = (float) (samplePos - i1);
-            auto at = [&z] (const std::vector<float>& d, int k)
+            auto at = [&z] (const std::vector<int16_t>& d, int k)
             {
                 if (z.loops()) { while (k >= z.loopEnd) k -= z.loopEnd - z.loopStart; }
                 else if (k >= z.length) k = z.length - 1;
-                return d[(size_t) std::max (0, k)];
+                return (float) d[(size_t) std::max (0, k)] * SampleZone::toFloat;
             };
             float sl = hermite (at (z.left, i1 - 1), at (z.left, i1), at (z.left, i1 + 1), at (z.left, i1 + 2), f);
             float sr2 = hermite (at (z.right, i1 - 1), at (z.right, i1), at (z.right, i1 + 1), at (z.right, i1 + 2), f);
             if (s.sampleDarken > 0.01f) { sl = sampleFilterL.process (sl); sr2 = sampleFilterR.process (sr2); }
             const float mid = 0.5f * (sl + sr2), side = 0.5f * (sl - sr2) * sampleWidth;
-            l += (mid + side) * gl * s.sampleMix;
-            r += (mid - side) * gr * s.sampleMix;
+            l += (mid + side) * gl * sampleLevel;
+            r += (mid - side) * gr * sampleLevel;
 
             samplePos += sampleStep * samplePitchRatio;
             if (z.loops())
@@ -289,6 +343,14 @@ void Voice::render (float* L, float* R, int n)
                     r += o * gr;
                     break;
                 }
+                case SynthKind::sitar:
+                {
+                    const float played = renderPluck (pitchRatio);
+                    const float o = (played + sympathyMix * renderSympathetic (dcY)) * pluckTrim * s.synthMix;
+                    l += o * gl;
+                    r += o * gr;
+                    break;
+                }
                 case SynthKind::none:
                 default: break;
             }
@@ -302,7 +364,8 @@ void Voice::render (float* L, float* R, int n)
     // even if nobody let go of the key.
     // (A pad sustains until released; a bell ends with its envelope.)
     const bool sampleFinished = ! useSample || sampleDone;
-    const bool synthFinished = ! useSynth || (s.synth == SynthKind::pluck && ageSeconds > s.decay * 1.3f);
+    const bool synthFinished = ! useSynth || (s.synth == SynthKind::pluck && ageSeconds > s.decay * 1.3f)
+                               || (s.synth == SynthKind::sitar && ageSeconds > s.decay * 1.8f);
     if (active && sampleFinished && synthFinished)
         active = false;
 }
