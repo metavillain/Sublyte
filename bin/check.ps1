@@ -98,9 +98,13 @@ if (-not $SkipPluginval) {
         Expand-Archive $zip -DestinationPath $pvDir -Force
         Remove-Item -LiteralPath $zip
     }
+    # CLAUDE.md invariant 4: the plugin under test keeps its MIDI assignments
+    # in a folder of its own, not in the user's settings
+    $env:SUBLYTE_SETTINGS_DIR = Join-Path $ProjectRoot 'build\pluginval-settings'
     $p = Start-Process -FilePath $pv -NoNewWindow -Wait -PassThru `
             -ArgumentList '--strictness-level', '10', '--timeout-ms', '600000', '--validate', "`"$vst3`"" `
             -RedirectStandardOutput (Join-Path $logs 'pluginval.txt')
+    Remove-Item Env:\SUBLYTE_SETTINGS_DIR
     $tail = Get-Content (Join-Path $logs 'pluginval.txt') | Where-Object { $_ -match 'SUCCESS|FAIL|\*\*\*' } | Select-Object -Last 1
     Add-Line 'pluginval' ($p.ExitCode -eq 0) "strictness 10  $tail"
 }

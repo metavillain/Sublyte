@@ -1,11 +1,28 @@
-## Sublyte 0.1.0: the first version
+## Sublyte 0.2.0: play it from a MIDI controller
 
 A calm loop synth for jamming. Pick a mood, roll the dice, press play, and play
 along on guitar, piano or anything else. The loop repeats for as long as you
 like, gently changing on each pass so it never feels stuck.
 
+## 🎛️ New in 0.2.0
+
+- **MIDI learn.** Right-click any control, choose **Learn MIDI**, then move a
+  knob or fader on your controller (for knobs, sliders and menus) or press a
+  pad, key or button (for Roll, Back, the locks, play / stop, the on / off
+  switches and the moods). Right-click again to see or forget an assignment.
+- **Kept on your computer**: map a controller once and it works in the app and
+  in every project.
+- **Rolls land on the next bar.** While the loop plays, Roll and Back wait for
+  the next bar line, so the change arrives in time. The dice glow while a roll
+  waits; press Roll again to roll again, or Back to call it off.
+- **Your DAW can press them too**: Roll, Back, Play / stop and the locks are
+  plugin parameters now, for automation or your DAW's own controller mapping.
+- A key or pad assigned to a control doesn't play a note; every other note
+  still plays over the loop. Projects saved with 0.1.0 open with their locks.
+
 > **Early days.** The moods, sounds and controls are first drafts. Tell us what
-> you think.
+> you think. 🎧 [Hear the demos](https://github.com/metavillain/Sublyte#-listen),
+> one for each mood.
 
 ## 🎻 Download Sublyte
 
@@ -44,6 +61,7 @@ Unzip it and open **READ ME FIRST.txt**. The short version:
   listed for soloing, and the next chord glows just before it arrives.
 - **In a DAW** it follows your tempo and play/stop; MIDI notes play over the
   loop.
+- **MIDI controllers**: learn any control to a knob, fader, pad or key.
 
 ## What you get
 
@@ -53,9 +71,9 @@ Unzip it and open **READ ME FIRST.txt**. The short version:
 
 ## Tested on every build
 
-95 automated checks (the dice, tuning of every recording and synth, loop
+133 automated checks (the dice, tuning of every recording and synth, loop
 seams, timing against the DAW's tempo, saving and re-opening, locks and Back,
-the moods and mood knobs)
+the moods and mood knobs, rolls landing on the bar to the sample, MIDI learn)
 through the real plugin · [pluginval](https://github.com/Tracktion/pluginval)
 at its strictest level · Apple's `auval` on Mac.
 

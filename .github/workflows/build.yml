@@ -42,6 +42,8 @@ jobs:
         run: ./build/SublyteTestHost_artefacts/Release/SublyteTestHost.exe --test build/Sublyte_artefacts/Release/VST3/Sublyte.vst3
 
       - name: pluginval (strictness 10)
+        env:
+          SUBLYTE_SETTINGS_DIR: ${{ runner.temp }}/sublyte-settings
         run: |
           Invoke-WebRequest "https://github.com/Tracktion/pluginval/releases/download/$env:PLUGINVAL_VERSION/pluginval_Windows.zip" -OutFile pluginval.zip
           Expand-Archive pluginval.zip -DestinationPath pluginval
@@ -96,6 +98,8 @@ jobs:
         run: build/SublyteTestHost_artefacts/Release/SublyteTestHost --test ~/Library/Audio/Plug-Ins/Components/Sublyte.component
 
       - name: pluginval (strictness 10, VST3 + AU)
+        env:
+          SUBLYTE_SETTINGS_DIR: ${{ runner.temp }}/sublyte-settings
         run: |
           curl -sSL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_macOS.zip"
           unzip -q pluginval.zip

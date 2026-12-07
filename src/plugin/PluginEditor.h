@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "Learnable.h"
 #include "PluginProcessor.h"
 #include "Theme.h"
 
@@ -64,11 +65,11 @@ public:
     // How loud the layer is right now (its peak); the dot glows with it.
     void setLevel (float peak);
 
-    juce::ToggleButton onSwitch;
-    LockButton lock;
+    Learnable<juce::ToggleButton> onSwitch;
+    Learnable<LockButton> lock;
     juce::ComboBox sound, speed;
-    juce::Slider level;
-    juce::Slider blend, tone;   // quick knobs: the same settings as on the fine-tune page
+    Learnable<juce::Slider> level;
+    Learnable<juce::Slider> blend, tone;   // quick knobs: the same settings as on the fine-tune page
     juce::TextButton fineTune { "Fine-tune" };
 
 private:
@@ -96,8 +97,8 @@ public:
     void resized() override;
 
     static constexpr int numKnobs = 9;
-    juce::Slider knobs[numKnobs];
-    juce::Slider octave;
+    Learnable<juce::Slider> knobs[numKnobs];
+    Learnable<juce::Slider> octave;
 
 private:
     SublyteProcessor& proc;
@@ -114,20 +115,32 @@ public:
     ~SublyteEditor() override;
 
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override;
     void resized() override;
     void mouseEnter (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
+    void mouseDown (const juce::MouseEvent&) override;   // a right-click anywhere: the MIDI menu
 
     // for the test host's snapshots
     void openFineTune (int layer);
     void refresh() { timerCallback(); }
     void closeFineTune() { fineTune.setVisible (false); }
+    void learnMidi (const juce::String& target);   // what "Learn MIDI" in a control's right-click menu does
 
 private:
     void timerCallback() override;
     void showChordMenu (int index);
     void setParam (const juce::String& id, float plainValue);
     void layoutCards (juce::Rectangle<int> area);
+
+    // rules.md "MIDI control": MIDI learn
+    void showLearnMenu (juce::Component& control, const juce::String& target);
+    void beginLearning (const juce::String& target, juce::Component* control);
+    juce::String targetName (const juce::String& target) const;   // "Volume", "the Calm mood"
+    void showLearningHelp();
+    juce::Component::SafePointer<juce::Component> learningControl;   // glows while it learns
+    juce::String lastLearning;
+    float learnPulse = 0.0f;
 
     SublyteProcessor& proc;
     SublyteLookAndFeel lookAndFeel;
@@ -136,23 +149,23 @@ private:
     // header
     juce::ComboBox keyBox;
     juce::Label scaleLabel, dawLabel;
-    PlayButton playButton;
-    juce::Slider tempo;
+    Learnable<PlayButton> playButton;
+    Learnable<juce::Slider> tempo;
     juce::TextButton infoButton { "i" };
 
     // moods: a row of their own, under the header
-    juce::TextButton moodButtons[sub::numMoods];
+    Learnable<juce::TextButton> moodButtons[sub::numMoods];
 
     // the loop
     ChordCard cards[sub::maxChords];
     juce::Rectangle<int> cardArea;
-    juce::TextButton fewer { "-" }, more { "+" };
+    Learnable<juce::TextButton> fewer { "-" }, more { "+" };
     juce::Label countLabel, barsLabel, variationLabel;
-    juce::TextButton barButtons[3];
-    DiceButton dice;
-    LockButton chordLock;
-    juce::TextButton backButton { "Back" };
-    juce::Slider variation;
+    Learnable<juce::TextButton> barButtons[3];
+    Learnable<DiceButton> dice;          // lit while a roll waits for the next bar
+    Learnable<LockButton> chordLock;
+    Learnable<juce::TextButton> backButton { "Back" };   // lit while Back waits for the next bar
+    Learnable<juce::Slider> variation;
     juce::Label scaleNotes;
 
     // layers
@@ -161,10 +174,10 @@ private:
 
     // footer: the mood knobs | help | space and volume
     static constexpr int numMoodKnobs = 4;
-    juce::Slider moodKnobs[numMoodKnobs];
+    Learnable<juce::Slider> moodKnobs[numMoodKnobs];
     juce::Label moodKnobLabels[numMoodKnobs];
     std::unique_ptr<SliderAttachment> moodKnobAttachments[numMoodKnobs];
-    juce::Slider spaceKnob, sizeKnob, volumeKnob;
+    Learnable<juce::Slider> spaceKnob, sizeKnob, volumeKnob;
     juce::Label spaceLabel, sizeLabel, volumeLabel, help;
 
     std::unique_ptr<ComboAttachment> keyAttachment;

@@ -7,9 +7,13 @@
 
 namespace
 {
-const char* defaultHelp = "Pick a mood, roll the dice, press play, and jam along.";
+const char* defaultHelp = "Pick a mood, roll the dice, press play, and jam along. "
+                          "Right-click a control to play it from a MIDI controller.";
 
 void setHelp (juce::Component& c, const juce::String& text) { c.getProperties().set ("help", text); }
+
+// rules.md "MIDI control": what a right-click on this control assigns (Learnable.h)
+void setLearn (juce::Component& c, const juce::String& target) { c.getProperties().set ("learn", target); }
 
 void setAccent (juce::Component& c, juce::Colour colour)
 {
@@ -126,10 +130,12 @@ void ChordCard::mouseUp (const juce::MouseEvent& e)
 void DiceButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
 {
     auto b = getLocalBounds().toFloat().reduced (2.0f);
-    g.setColour (theme::accent.withAlpha (highlighted ? 0.32f : 0.22f).brighter (down ? 0.2f : 0.0f));
+    // lit while a roll waits for the next bar (rules.md "MIDI control")
+    const bool waiting = getToggleState();
+    g.setColour ((waiting ? theme::glow : theme::accent).withAlpha (waiting ? 0.42f : (highlighted ? 0.32f : 0.22f)).brighter (down ? 0.2f : 0.0f));
     g.fillRoundedRectangle (b, b.getHeight() * 0.5f);
-    g.setColour (theme::accent);
-    g.drawRoundedRectangle (b, b.getHeight() * 0.5f, 1.4f);
+    g.setColour (waiting ? theme::glow : theme::accent);
+    g.drawRoundedRectangle (b, b.getHeight() * 0.5f, waiting ? 2.0f : 1.4f);
 
     // a die with five pips
     const float s = b.getHeight() * 0.56f;
@@ -203,16 +209,19 @@ LayerCard::LayerCard (SublyteProcessor& p, int l, std::function<void (int)> onFi
     addAndMakeVisible (onSwitch);
     onAttachment = std::make_unique<ButtonAttachment> (p.apvts, ids::layerParam (l, "on"), onSwitch);
     setHelp (onSwitch, "Turn the " + name.toLowerCase() + " on or off.");
+    setLearn (onSwitch, ids::layerParam (l, "on"));
 
     lock.setToggleState (p.isLocked (l), juce::dontSendNotification);
     lock.onClick = [this] { proc.setLocked (layer, lock.getToggleState()); };
     addAndMakeVisible (lock);
     setHelp (lock, "Lock the " + name.toLowerCase() + " sound: the dice keep it, with your fine-tuning.");
+    setLearn (lock, ids::layerParam (l, "lock"));
 
     for (int i = 0; i < sub::numPresets (l); ++i) sound.addItem (sub::preset (l, i).name, i + 1);
     addAndMakeVisible (sound);
     soundAttachment = std::make_unique<ComboAttachment> (p.apvts, ids::layerParam (l, "sound"), sound);
     setHelp (sound, "The " + name.toLowerCase() + " sound.");
+    setLearn (sound, ids::layerParam (l, "sound"));
 
     level.setSliderStyle (juce::Slider::LinearHorizontal);
     level.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
@@ -220,6 +229,7 @@ LayerCard::LayerCard (SublyteProcessor& p, int l, std::function<void (int)> onFi
     addAndMakeVisible (level);
     levelAttachment = std::make_unique<SliderAttachment> (p.apvts, ids::layerParam (l, "level"), level);
     setHelp (level, name + " volume.");
+    setLearn (level, ids::layerParam (l, "level"));
     styleLabel (levelLabel, "Volume");
     addAndMakeVisible (levelLabel);
 
@@ -232,6 +242,7 @@ LayerCard::LayerCard (SublyteProcessor& p, int l, std::function<void (int)> onFi
         addAndMakeVisible (*knob);
         *attachment = std::make_unique<SliderAttachment> (p.apvts, ids::layerParam (l, param), *knob);
         setHelp (*knob, helpText);
+        setLearn (*knob, ids::layerParam (l, param));
         styleLabel (*label, text, theme::dim, juce::Justification::centred);
         label->setFont (theme::font (13.0f));
         addAndMakeVisible (*label);
@@ -243,6 +254,7 @@ LayerCard::LayerCard (SublyteProcessor& p, int l, std::function<void (int)> onFi
         addAndMakeVisible (speed);
         speedAttachment = std::make_unique<ComboAttachment> (p.apvts, ids::arpRate, speed);
         setHelp (speed, "How fast the arpeggio moves: slow, flowing or rippling.");
+        setLearn (speed, ids::arpRate);
     }
 
     setAccent (fineTune, colour);
@@ -370,6 +382,7 @@ FineTunePanel::FineTunePanel (SublyteProcessor& p) : proc (p)
     addAndMakeVisible (reset);
     done.onClick = [this] { if (onClose) onClose(); };
     addAndMakeVisible (done);
+    showLayer (0);
 }
 
 void FineTunePanel::showLayer (int l)
@@ -381,9 +394,11 @@ void FineTunePanel::showLayer (int l)
         attachments[k].reset();
         knobs[k].setColour (juce::Slider::rotarySliderFillColourId, colour);
         attachments[k] = std::make_unique<SliderAttachment> (proc.apvts, ids::layerParam (l, knobParam[k]), knobs[k]);
+        setLearn (knobs[k], ids::layerParam (l, knobParam[k]));
     }
     octaveAttachment.reset();
     octaveAttachment = std::make_unique<SliderAttachment> (proc.apvts, ids::layerParam (l, "octave"), octave);
+    setLearn (octave, ids::layerParam (l, "octave"));
     setAccent (done, colour);
     repaint();
 }
@@ -444,24 +459,28 @@ SublyteEditor::SublyteEditor (SublyteProcessor& p)
         moodButtons[m].setClickingTogglesState (false);
         moodButtons[m].onClick = [this, m] { proc.applyMood (m); };
         setHelp (moodButtons[m], juce::String (moodHelp[m]) + " Sets the scale, the tempo and the space; your chords keep their places.");
+        setLearn (moodButtons[m], "mood:" + juce::String (m));
         addAndMakeVisible (moodButtons[m]);
     }
 
     keyBox.addItemList (dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter (ids::key))->choices, 1);
     keyAttachment = std::make_unique<ComboAttachment> (p.apvts, ids::key, keyBox);
     setHelp (keyBox, "Key: moves the whole loop up or down. Pick the key you want to play in.");
+    setLearn (keyBox, ids::key);
     addAndMakeVisible (keyBox);
     styleLabel (scaleLabel, "", theme::text);
     addAndMakeVisible (scaleLabel);
 
     playButton.onClick = [this] { proc.setPlaying (! proc.isOwnTransportPlaying()); };
     setHelp (playButton, "Play or stop the loop.");
+    setLearn (playButton, ids::play);
     addAndMakeVisible (playButton);
     tempo.setSliderStyle (juce::Slider::LinearHorizontal);
     tempo.setTextBoxStyle (juce::Slider::TextBoxRight, false, 64, 24);
     tempo.setTextValueSuffix (" BPM");
     tempoAttachment = std::make_unique<SliderAttachment> (p.apvts, ids::tempo, tempo);
     setHelp (tempo, "Tempo, in beats per minute.");
+    setLearn (tempo, ids::tempo);
     addAndMakeVisible (tempo);
     styleLabel (dawLabel, "Follows your DAW: press play there", theme::dim, juce::Justification::centredRight);
     addChildComponent (dawLabel);
@@ -491,6 +510,7 @@ SublyteEditor::SublyteEditor (SublyteProcessor& p)
     for (auto* b : { &fewer, &more })
     {
         setHelp (*b, "How many chords the loop has: 2 to 8.");
+        setLearn (*b, ids::chords);
         addAndMakeVisible (*b);
     }
     styleLabel (countLabel, "", theme::text, juce::Justification::centred);
@@ -503,17 +523,21 @@ SublyteEditor::SublyteEditor (SublyteProcessor& p)
         barButtons[i].setButtonText (juce::String (ids::barsFromIndex (i)));
         barButtons[i].onClick = [this, i] { setParam (ids::bars, (float) i); };
         setHelp (barButtons[i], "How many bars each chord lasts.");
+        setLearn (barButtons[i], ids::bars);
         addAndMakeVisible (barButtons[i]);
     }
 
     dice.onClick = [this] { proc.rollDice(); };
-    setHelp (dice, "Roll new chords and new sounds. Locked ones stay as they are.");
+    setHelp (dice, "Roll new chords and new sounds. Locked ones stay as they are. While the loop plays, the roll lands on the next bar.");
+    setLearn (dice, ids::roll);
     addAndMakeVisible (dice);
     chordLock.onClick = [this] { proc.setLocked (SublyteProcessor::chordsLock, chordLock.getToggleState()); };
     setHelp (chordLock, "Lock the chords: the dice keep them and roll only the sounds.");
+    setLearn (chordLock, ids::loopLock);
     addAndMakeVisible (chordLock);
     backButton.onClick = [this] { proc.goBack(); };
-    setHelp (backButton, "Back: undo the last roll.");
+    setHelp (backButton, "Back: undo the last roll. While the loop plays, on the next bar.");
+    setLearn (backButton, ids::back);
     addAndMakeVisible (backButton);
     styleLabel (scaleNotes, "", theme::dim, juce::Justification::centred);
     addAndMakeVisible (scaleNotes);
@@ -522,6 +546,7 @@ SublyteEditor::SublyteEditor (SublyteProcessor& p)
     variation.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
     variationAttachment = std::make_unique<SliderAttachment> (p.apvts, ids::variation, variation);
     setHelp (variation, "Variation: how much each pass of the loop changes. The chords stay the same.");
+    setLearn (variation, ids::variation);
     addAndMakeVisible (variation);
     styleLabel (variationLabel, "Variation");
     addAndMakeVisible (variationLabel);
@@ -542,6 +567,7 @@ SublyteEditor::SublyteEditor (SublyteProcessor& p)
         styleKnob (*k.s, theme::accent, false);
         addAndMakeVisible (*k.s);
         setHelp (*k.s, k.help);
+        setLearn (*k.s, *k.id);
         styleLabel (*k.l, k.name, theme::dim, juce::Justification::centred);
         addAndMakeVisible (*k.l);
     }
@@ -557,6 +583,7 @@ SublyteEditor::SublyteEditor (SublyteProcessor& p)
         styleKnob (moodKnobs[i], theme::glow, true);
         addAndMakeVisible (moodKnobs[i]);
         setHelp (moodKnobs[i], moodKnobInfo[i].help);
+        setLearn (moodKnobs[i], *moodKnobInfo[i].id);
         styleLabel (moodKnobLabels[i], moodKnobInfo[i].name, theme::dim, juce::Justification::centred);
         addAndMakeVisible (moodKnobLabels[i]);
         moodKnobAttachments[i] = std::make_unique<SliderAttachment> (p.apvts, *moodKnobInfo[i].id, moodKnobs[i]);
@@ -629,17 +656,129 @@ void SublyteEditor::showChordMenu (int index)
 
 void SublyteEditor::mouseEnter (const juce::MouseEvent& e)
 {
+    if (proc.learningTarget().isNotEmpty()) return;   // the line says what to do while learning
     for (auto* c = e.eventComponent; c != nullptr && c != this; c = c->getParentComponent())
         if (c->getProperties().contains ("help"))
         {
-            help.setText (c->getProperties()["help"].toString(), juce::dontSendNotification);
+            auto text = c->getProperties()["help"].toString();
+            if (const auto assigned = proc.midiAssignment (learnTargetOf (c)); assigned.isNotEmpty())
+                text << "  MIDI: " << assigned << ".";
+            help.setText (text, juce::dontSendNotification);
             return;
         }
 }
 
 void SublyteEditor::mouseExit (const juce::MouseEvent&)
 {
-    help.setText (defaultHelp, juce::dontSendNotification);
+    if (proc.learningTarget().isEmpty()) help.setText (defaultHelp, juce::dontSendNotification);
+}
+
+// ---------------------------------------------------------------------------
+// rules.md "MIDI control": right-click a control, then move a knob or press a pad
+
+void SublyteEditor::mouseDown (const juce::MouseEvent& e)
+{
+    if (! e.mods.isPopupMenu() || e.eventComponent == nullptr) return;
+    // the control itself, or the control a part of it belongs to
+    for (auto* c = e.eventComponent; c != nullptr && c != this; c = c->getParentComponent())
+        if (c->getProperties().contains ("learn"))
+        {
+            showLearnMenu (*c, c->getProperties()["learn"].toString());
+            return;
+        }
+}
+
+juce::String SublyteEditor::targetName (const juce::String& target) const
+{
+    if (target.startsWith ("mood:"))
+        return "the " + juce::String (sub::moodName (target.fromFirstOccurrenceOf (":", false, false).getIntValue())) + " mood";
+    if (auto* param = proc.apvts.getParameter (target)) return param->getName (64);
+    return target;
+}
+
+void SublyteEditor::showLearnMenu (juce::Component& control, const juce::String& target)
+{
+    if (! proc.isLearnable (target)) return;
+    const auto assigned = proc.midiAssignment (target);
+    const bool learning = proc.learningTarget() == target;
+    juce::PopupMenu menu;
+    menu.addSectionHeader (targetName (target) + ": " + (assigned.isNotEmpty() ? assigned : juce::String ("no MIDI control")));
+    menu.addItem (1, learning ? "Stop learning" : (assigned.isNotEmpty() ? "Learn another MIDI control" : "Learn MIDI"));
+    if (assigned.isNotEmpty()) menu.addItem (2, "Forget " + assigned);
+    juce::Component::SafePointer<juce::Component> safeControl (&control);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&control),
+                        [this, target, learning, safeControl] (int result)
+                        {
+                            if (result == 1 && learning)
+                            {
+                                proc.stopLearning();
+                            }
+                            else if (result == 1)
+                            {
+                                beginLearning (target, safeControl.getComponent());
+                            }
+                            else if (result == 2)
+                            {
+                                proc.forgetMidi (target);
+                                help.setText ("Forgotten: " + targetName (target) + " has no MIDI control now.", juce::dontSendNotification);
+                            }
+                            timerCallback();
+                        });
+}
+
+void SublyteEditor::beginLearning (const juce::String& target, juce::Component* control)
+{
+    proc.startLearning (target);
+    learningControl = control;
+    timerCallback();
+}
+
+void SublyteEditor::learnMidi (const juce::String& target)
+{
+    std::function<juce::Component* (juce::Component&)> find = [&] (juce::Component& c) -> juce::Component*
+    {
+        for (auto* child : c.getChildren())
+        {
+            if (child->getProperties()["learn"].toString() == target) return child;
+            if (auto* found = find (*child)) return found;
+        }
+        return nullptr;
+    };
+    beginLearning (target, find (*this));
+}
+
+void SublyteEditor::showLearningHelp()
+{
+    const auto target = proc.learningTarget();
+    if (target.isNotEmpty())
+    {
+        const bool knob = proc.apvts.getParameter (target) != nullptr
+                          && dynamic_cast<juce::AudioParameterBool*> (proc.apvts.getParameter (target)) == nullptr;
+        help.setText ("Learning MIDI for " + targetName (target) + ": "
+                          + (knob ? "move a knob or fader on your controller." : "press a pad or button on your controller.")
+                          + " Right-click it again to stop.",
+                      juce::dontSendNotification);
+    }
+    else if (lastLearning.isNotEmpty())
+    {
+        const auto assigned = proc.midiAssignment (lastLearning);
+        help.setText (assigned.isNotEmpty() ? targetName (lastLearning) + " now follows " + assigned + "." : juce::String (defaultHelp),
+                      juce::dontSendNotification);
+    }
+}
+
+void SublyteEditor::paintOverChildren (juce::Graphics& g)
+{
+    // the control that is learning glows, breathing, until it has its MIDI control
+    if (proc.learningTarget().isEmpty() || learningControl == nullptr) return;
+    for (auto* c = learningControl.getComponent(); c != this; c = c->getParentComponent())
+        if (c == nullptr || ! c->isVisible()) return;   // on a page that is closed now
+    const auto r = getLocalArea (learningControl->getParentComponent(), learningControl->getBounds()).toFloat().expanded (3.0f);
+    const float a = 0.55f + 0.45f * std::sin (learnPulse);
+    g.setColour (theme::glow.withAlpha (0.12f * a));
+    g.fillRoundedRectangle (r, 8.0f);
+    g.setColour (theme::glow.withAlpha (0.9f * a));
+    g.drawRoundedRectangle (r, 8.0f, 2.0f);
 }
 
 void SublyteEditor::timerCallback()
@@ -671,6 +810,23 @@ void SublyteEditor::timerCallback()
     for (int l = 0; l < sub::numLayers; ++l)
         layerCards[l]->lock.setToggleState (proc.isLocked (l), juce::dontSendNotification);
     backButton.setEnabled (proc.canGoBack());
+    // a roll or Back waiting for the next bar
+    dice.setToggleState (proc.waiting() == SublyteProcessor::Waiting::roll, juce::dontSendNotification);
+    backButton.setToggleState (proc.waiting() == SublyteProcessor::Waiting::back, juce::dontSendNotification);
+
+    // MIDI learn: the help line and the glow
+    const auto learning = proc.learningTarget();
+    if (learning != lastLearning)
+    {
+        showLearningHelp();
+        lastLearning = learning;
+        repaint();
+    }
+    if (learning.isNotEmpty())
+    {
+        learnPulse += 0.18f;
+        repaint();
+    }
     if (loop.numChords != lastChordCount)
     {
         lastChordCount = loop.numChords;

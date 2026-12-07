@@ -24,10 +24,16 @@ inline const juce::String brightness = "brightness";
 inline const juce::String softness = "softness";
 inline const juce::String motion = "motion";
 inline const juce::String density = "density";
+// rules.md "MIDI control": the buttons a DAW or controller can press. Roll, Back
+// and Play / stop act when they go on; the locks are switches.
+inline const juce::String roll = "roll";
+inline const juce::String back = "back";
+inline const juce::String play = "play";
+inline const juce::String loopLock = "loop_lock";   // the chords; each layer's sound lock is "<layer>_lock"
 
 // Per layer: "<layer>_<name>", e.g. "chords_on", "melody_tone".
 inline const char* layerParamNames[] = { "on", "level", "sound", "blend", "tone", "attack", "release",
-                                         "width", "move", "air", "shape", "space", "octave" };
+                                         "width", "move", "air", "shape", "space", "octave", "lock" };
 inline juce::String layerParam (int layer, const char* name) { return juce::String (sub::layerId (layer)) + "_" + name; }
 
 const juce::StringArray barsChoices { "1 bar", "2 bars", "4 bars" };

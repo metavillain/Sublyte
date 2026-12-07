@@ -25,7 +25,9 @@ work.
 | Engine | sensible level, never above full scale, silence and no hanging voices after stop, chords change on the DAW's beat at 120 and 60 BPM, mid-loop start chases the right chord, the drone is one voice across passes, MIDI plays and releases, a second run after prepare is bit-identical |
 | Saving | a rolled loop with an edited chord re-opens as the same loop (in-process) |
 | Rolling sounds | never Blank Synth, never the same sound, deterministic, every finished sound reachable; unlocked layers change and arrive as made; locked layers keep sound and tweaks; locked chords stay; Back restores chords, sounds and knobs, 20 deep; all locked = no change; locks saved |
-| The real VST3 | loads, named Sublyte, instrument with MIDI, silent when the DAW is stopped, plays when it plays, fades to silence, a saved project re-opens sounding the same |
+| MIDI control | the buttons and locks are DAW parameters after all 0.1.0 ones; a roll while playing changes the output first at the bar's sample (180000 at 64 BPM), stopped at once, and making it the saved state changes no sample; Back waits too; Roll again replaces, Back cancels; a waiting roll lands if the audio stops; DAW presses act on the rising edge only; learn a CC (a note is refused for a knob), the knob follows 0..127 on its channel only; a pad is Roll, a CC button flips a lock per press; a mood pad clicks the mood; re-learning moves a source; Forget; a new Sublyte loads the map, an open one picks up another's change; mapped notes are silent, others play; a 0.1.0 project's locks; a project saved mid-press does not roll; the map file is in the tests' own folder |
+| MIDI learn on screen | a right-click neither presses a button nor moves a slider; every parameter and mood button has a control to right-click; the editor's right-click opens a menu; Learn MIDI starts learning |
+| The real VST3 | loads, named Sublyte, instrument with MIDI, has its parameters (Roll, Back, Play / stop and the locks too), silent when the DAW is stopped, plays when it plays, fades to silence, a saved project re-opens sounding the same |
 
 Not automated: taste and balance, real-DAW behaviour, how the keyboard feels.
 
@@ -75,6 +77,24 @@ Not automated: taste and balance, real-DAW behaviour, how the keyboard feels.
 - **`juce_add_plugin` fails to configure if `ICON_BIG` is missing**, so the
   icon arguments are added only when the files exist (the first IconBuilder
   run needs a configured project).
+- **`processBlock` on a processor that was never prepared crashes** (the engine
+  has no buffers). A test helper that renders must prepare first (`Player::start`).
+- **A crashed test run leaves its temporary settings folder behind**: the
+  clean-up is a destructor. Delete `%TEMP%\SublyteTestHost-*` after a crash.
+  `std::cout` is unbuffered in the test host so a crash shows the last check.
+- **A JUCE button clicks on a right-click**, and a linear slider jumps to a
+  right-click. MIDI learn's right-click goes through `Learnable<>`, which keeps
+  it from reaching the control.
+- **The processor's timer runs in the snapshot harness** (the dispatch loop) but
+  no audio does, so a roll waiting for its bar lands after 10 ticks without
+  audio. The MIDI snapshot plays a block just before it rolls.
+- **Timers do not run in `--test`** (no dispatch loop): tests call
+  `handlePendingActions()` where the app's timer would.
+- **A later step can redo what a mutant removed.** With "assigning saves the
+  map" planted out, "a new Sublyte has them" still passed: Forget, later in the
+  same test, saves the whole map. Another check caught it; know which check
+  owns each behaviour, and keep a test's later steps from repairing its earlier
+  ones.
 
 ## 4. Efficiency
 
@@ -82,6 +102,8 @@ Not automated: taste and balance, real-DAW behaviour, how the keyboard feels.
   `--engine-test` is the fast loop for engine work.
 - `--engine-test` skips the plugin load; `bin\check.ps1 -SkipPluginval` skips
   the slowest step.
+- `--midi-test` runs only the dice, MIDI control and MIDI learn checks (a few
+  seconds): the loop for mutation-testing that code, one build per mutant.
 - Demos for listening: `SublyteTestHost --demo build\demos` (one per mood,
   through the whole processor, about 70 seconds each with the tail).
 - The icon: `bin\check.ps1 -Icon` redraws `assets\icon`.

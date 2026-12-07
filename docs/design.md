@@ -38,7 +38,7 @@ dimhaus' *Afterimage* album.
 
 ## Open questions
 
-9 have been answered; the answers live in `rules.md`, marked `SETTLED`.
+10 have been answered; the answers live in `rules.md`, marked `SETTLED`.
 
 Each entry below marks a place where implementing something means inventing
 design. **They are not a to-do list.** Ask, get the answer into `rules.md`,
@@ -68,6 +68,7 @@ then build.
 | 7 | How does each pass differ? | Same chords, gently varied | `rules.md` § Variation |
 | 8 | In a DAW, what sets tempo and start/stop? | The DAW | `rules.md` § In a DAW |
 | 9 | Loop length, mood or key, look | 2-8 chords; mood words, key shown; soft dark | `rules.md` § How a loop is made, § Look |
+| 16 | Can a DAW or MIDI controller press the buttons and toggles? (The owner asked.) | Yes: Roll, Back, the locks, play / stop; a roll lands on the next bar; Sublyte's own MIDI learn; kept on this computer | `rules.md` § MIDI control |
 
 ### Retired
 

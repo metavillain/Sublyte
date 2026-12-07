@@ -156,6 +156,50 @@ still design.md #11):
 - **A new Sublyte starts as Calm sets it**: 64 BPM, Space 0.6, Size 0.85, and
   a slow arpeggio.
 
+## MIDI control: SETTLED 2026-12-07
+
+The owner asked whether "the options and toggles [can] be assigned and
+controlled to/by buttons in a daw or on a midi controller", chose to do it
+before phones, and answered:
+
+- **A DAW or MIDI controller can press Roll, Back, the locks, and play / stop
+  in the app.** (Every knob, switch and menu was already a DAW parameter.)
+- **A Roll pressed while the loop plays lands on the next bar**, the on-screen
+  button too. Stopped, it lands at once.
+- **Sublyte has its own MIDI learn**: right-click a control, then move a knob or
+  press a pad to assign it. It works in the app and in any DAW.
+- **The assignments are kept on this computer**: map a controller once and it
+  works in the app and every project.
+
+Decided by Claude within those answers, cheap to overrule:
+
+- **Back also lands on the next bar** (it is the same kind of change). Pressing
+  Roll again while one is waiting replaces it; Back while one is waiting
+  cancels it.
+- **Roll, Back and Play / stop act on a press** (a pad's note, or a controller
+  button going up past the middle); letting go does nothing. Play / stop does
+  nothing in a DAW, where the DAW's play button rules.
+- **A lock or an on / off switch flips on each press.**
+- **Knobs, sliders and menus follow a controller knob or fader**; a pad cannot be
+  assigned to them. A mood button can be assigned to a pad, and pressing it acts
+  like clicking the mood (its tempo and space too).
+- **One control per controller knob or pad**: assigning it again moves it. A
+  learned control answers on the channel it was learned on.
+- **Notes assigned to a control do not play**; every other note still plays
+  over the loop (design.md #10 is still open).
+- The locks become DAW parameters; projects saved by 0.1.0 re-open with their
+  locks.
+- The assignments live in `midi-map.xml` in Sublyte's folder in the user's
+  application data; an open Sublyte picks up changes made in another one.
+- **On screen**: the right-click menu offers *Learn MIDI* (or *Stop learning*)
+  and *Forget*; the control being learned breathes with the lavender glow and
+  the help line says what to move; hovering an assigned control shows its
+  assignment. The dice glow while a roll waits for its bar, and Back while a
+  Back waits.
+- The mood is learned one mood button at a time (no single control sweeps the
+  moods). A waiting roll that the audio stops reaching (no audio for about a
+  third of a second) lands at once.
+
 ## App icon: decided by Claude 2026-12-06
 
 The owner: "also make an ico and icon". The design was chosen by Claude to

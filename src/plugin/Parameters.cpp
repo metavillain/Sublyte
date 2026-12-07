@@ -80,5 +80,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         layout.add (offsetKnob (ids::layerParam (l, "space"), name + " space"));
         layout.add (std::make_unique<API> (pid (ids::layerParam (l, "octave")), name + " octave", -2, 2, 0));
     }
+
+    // rules.md "MIDI control", added after 0.1.0: appended, because hosts list
+    // parameters in this order. Buttons as parameters, so a DAW can press them;
+    // they change other parameters (a roll picks new sounds), which hosts call
+    // "meta" parameters.
+    auto button = [] (const juce::String& id, const juce::String& name)
+    {
+        return std::make_unique<APB> (pid (id), name, false, juce::AudioParameterBoolAttributes().withMeta (true));
+    };
+    layout.add (button (ids::roll, "Roll"));
+    layout.add (button (ids::back, "Back"));
+    layout.add (std::make_unique<APB> (pid (ids::play), "Play / stop", false));
+    layout.add (std::make_unique<APB> (pid (ids::loopLock), "Chords lock", false));
+    for (int l = 0; l < sub::numLayers; ++l)
+        layout.add (std::make_unique<APB> (pid (ids::layerParam (l, "lock")), juce::String (sub::layerName (l)) + " sound lock", false));
     return layout;
 }

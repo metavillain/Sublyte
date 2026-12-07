@@ -38,4 +38,5 @@ public:
     juce::Font getPopupMenuFont() override;
     void drawPopupMenuBackground (juce::Graphics&, int w, int h) override;
     juce::Font getLabelFont (juce::Label&) override;
+    juce::Button* createSliderButton (juce::Slider&, bool isIncrement) override;
 };

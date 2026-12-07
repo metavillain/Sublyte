@@ -1,5 +1,7 @@
 #include "Theme.h"
 
+#include "Learnable.h"
+
 namespace theme
 {
 juce::Colour layerColour (int layer)
@@ -186,4 +188,11 @@ void SublyteLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int w, int 
 juce::Font SublyteLookAndFeel::getLabelFont (juce::Label& label)
 {
     return theme::font ((float) juce::jmin (15, label.getHeight() - 2));
+}
+
+juce::Button* SublyteLookAndFeel::createSliderButton (juce::Slider&, bool isIncrement)
+{
+    // a right-click on a stepper's + or - assigns MIDI to the stepper (rules.md
+    // "MIDI control") instead of stepping it
+    return new Learnable<juce::TextButton> (isIncrement ? "+" : "-", juce::String());
 }

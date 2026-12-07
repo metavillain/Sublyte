@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "macOS architectures")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "Oldest supported macOS")
 
-project(Sublyte VERSION 0.1.0 LANGUAGES C CXX)
+project(Sublyte VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -43,6 +43,7 @@ set(SUBLYTE_ENGINE_SOURCES
 
 set(SUBLYTE_PLUGIN_SOURCES
     src/plugin/Parameters.cpp
+    src/plugin/MidiMap.cpp
     src/plugin/SampleBank.cpp
     src/plugin/Theme.cpp
     src/plugin/PluginProcessor.cpp

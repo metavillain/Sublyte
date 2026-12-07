@@ -2,6 +2,7 @@
 //
 //   SublyteTestHost --test <Sublyte.vst3 | .component>   engine tests, then the built plugin loaded like a DAW
 //   SublyteTestHost --engine-test                       engine tests only
+//   SublyteTestHost --midi-test                         the dice, MIDI control and MIDI learn only (fast)
 //   SublyteTestHost --bench                             CPU use, all layers playing
 //   SublyteTestHost --snapshot <dir>                    UI pictures
 //   SublyteTestHost --demo <dir>                        WAV demos for listening
@@ -916,6 +917,427 @@ void testMoods()
 }
 
 // ---------------------------------------------------------------------------
+// rules.md "MIDI control: SETTLED 2026-12-07"
+File settingsDir;   // main() points SUBLYTE_SETTINGS_DIR here (CLAUDE.md invariant 4)
+
+// A processor played block by block, as a DAW or the app plays it.
+struct Player
+{
+    std::unique_ptr<SublyteProcessor> p = std::make_unique<SublyteProcessor>();
+    AudioBuffer<float> buf { 2, 512 };
+    MidiBuffer midi;
+    std::vector<float> out;
+
+    void start (bool playing = true)
+    {
+        p->releaseResources();
+        p->prepareToPlay (48000.0, 512);
+        p->setPlaying (playing);
+    }
+    void blocks (int count)
+    {
+        for (int i = 0; i < count; ++i)
+        {
+            buf.clear();
+            p->processBlock (buf, midi);
+            midi.clear();
+            out.insert (out.end(), buf.getReadPointer (0), buf.getReadPointer (0) + 512);
+        }
+    }
+    // one message, in a block of its own, then whatever the message thread does with it
+    void send (const MidiMessage& m)
+    {
+        midi.addEvent (m, 0);
+        blocks (1);
+        p->handlePendingActions();
+    }
+    void press (int channel, int note)
+    {
+        send (MidiMessage::noteOn (channel, note, (uint8) 100));
+        send (MidiMessage::noteOff (channel, note));
+    }
+    void cc (int channel, int number, int value) { send (MidiMessage::controllerEvent (channel, number, value)); }
+    float value (const String& id) const { return p->apvts.getParameter (id)->getValue(); }
+};
+
+int firstDifference (const std::vector<float>& a, const std::vector<float>& b)
+{
+    for (size_t i = 0; i < std::min (a.size(), b.size()); ++i)
+        if (a[i] != b[i]) return (int) i;
+    return -1;
+}
+
+String soundsOf (SublyteProcessor& p)
+{
+    StringArray s;
+    for (int l = 0; l < sub::numLayers; ++l) s.add (String ((int) plainOf (p, ids::layerParam (l, "sound"))));
+    return s.joinIntoString (",");
+}
+
+String locksOf (SublyteProcessor& p)
+{
+    String got;
+    for (int l = 0; l <= SublyteProcessor::chordsLock; ++l) got << (p.isLocked (l) ? "1" : "0");
+    return got;
+}
+
+void testMidiControl()
+{
+    section ("MIDI control: Roll, Back, the locks and play / stop; MIDI learn");
+    using Waiting = SublyteProcessor::Waiting;
+
+    // the buttons and locks as parameters, after every 0.1.0 one (CLAUDE.md invariant 1)
+    {
+        auto p = std::make_unique<SublyteProcessor>();
+        const auto& params = p->getParameters();
+        StringArray expected { ids::roll, ids::back, ids::play, ids::loopLock }, tail;
+        for (int l = 0; l < sub::numLayers; ++l) expected.add (ids::layerParam (l, "lock"));
+        for (int i = params.size() - expected.size(); i < params.size(); ++i)
+            if (auto* r = dynamic_cast<RangedAudioParameter*> (params[i])) tail.add (r->paramID);
+        check (tail == expected, "Roll, Back, Play / stop and the locks are DAW parameters, added after the others",
+               tail.joinIntoString (" "));
+        setPlainOf (*p, ids::layerParam (sub::melodyLayer, "lock"), 1.0f);
+        p->setLocked (SublyteProcessor::chordsLock, true);
+        check (p->isLocked (sub::melodyLayer) && plainOf (*p, ids::loopLock) == 1.0f,
+               "a lock the DAW moves is the lock on screen, and the other way round");
+        check (p->midiMapFile().isAChildOf (settingsDir), "the tests' MIDI assignments stay out of the user's settings",
+               p->midiMapFile().getFullPathName());
+    }
+
+    // the loop as a roll at the same seed leaves it when stopped
+    auto rolledAtOnce = [] (uint32_t seed)
+    {
+        auto q = std::make_unique<SublyteProcessor>();
+        q->rollWithSeed (seed);
+        return q;
+    };
+    const auto at55 = rolledAtOnce (55), at66 = rolledAtOnce (66);
+
+    // at Calm's 64 BPM a 4/4 bar is 3.75 s: the first bar line after the start is at sample 180000
+    const int bar = (int) std::lround (4.0 * 60.0 / sub::mood (0).tempo * 48000.0);
+    const int blocksToBar = bar / 512 + 1, blocksPerBar = (int) std::ceil (bar / 512.0);
+
+    // a roll while playing lands on the next bar
+    {
+        Player ref, rolled, later;
+        for (auto* x : { &ref, &rolled, &later }) { x->start(); x->blocks (200); }
+        rolled.p->rollWithSeed (55);
+        later.p->rollWithSeed (55);
+        check (rolled.p->waiting() == Waiting::roll && rolled.p->currentLoop() == ref.p->currentLoop(),
+               "a roll pressed while the loop plays waits for the next bar");
+        for (auto* x : { &ref, &rolled, &later }) x->blocks (blocksToBar - 200 + 8);
+        const int first = firstDifference (ref.out, rolled.out);
+        check (first >= bar && first < bar + 480, "... and lands on it", "first changed sample " + String (first) + ", the bar " + String (bar));
+        rolled.p->handlePendingActions();
+        check (rolled.p->waiting() == Waiting::nothing && rolled.p->currentLoop() == at55->currentLoop() && soundsOf (*rolled.p) == soundsOf (*at55),
+               "... then the project has the rolled loop and sounds, the same as rolling while stopped");
+        rolled.blocks (100);
+        later.blocks (100);
+        later.p->handlePendingActions();
+        check (firstDifference (rolled.out, later.out) < 0, "... and that changes nothing in the sound");
+
+        rolled.p->goBack();
+        check (rolled.p->waiting() == Waiting::back && rolled.p->currentLoop() == at55->currentLoop(),
+               "Back while playing also waits for the next bar");
+        rolled.blocks (blocksPerBar);
+        rolled.p->handlePendingActions();
+        check (rolled.p->currentLoop() == ref.p->currentLoop() && soundsOf (*rolled.p) == soundsOf (*ref.p) && ! rolled.p->canGoBack(),
+               "... then puts back the loop and sounds");
+    }
+
+    // Roll again replaces a waiting roll; Back cancels one
+    {
+        Player ref, twice, cancelled;
+        for (auto* x : { &ref, &twice, &cancelled }) { x->start(); x->blocks (200); }
+        twice.p->rollWithSeed (55);
+        cancelled.p->rollWithSeed (55);
+        for (auto* x : { &ref, &twice, &cancelled }) x->blocks (20);
+        twice.p->rollWithSeed (66);
+        cancelled.p->goBack();
+        check (cancelled.p->waiting() == Waiting::nothing && ! cancelled.p->canGoBack(), "Back while a roll waits cancels it");
+        for (auto* x : { &ref, &twice, &cancelled }) { x->blocks (blocksToBar - 220 + 8); x->p->handlePendingActions(); }
+        check (firstDifference (ref.out, cancelled.out) < 0 && cancelled.p->currentLoop() == ref.p->currentLoop(), "... and it never plays");
+        check (twice.p->currentLoop() == at66->currentLoop() && soundsOf (*twice.p) == soundsOf (*at66),
+               "Roll again while one waits replaces it");
+        twice.p->goBack();
+        twice.blocks (blocksPerBar);
+        twice.p->handlePendingActions();
+        check (twice.p->currentLoop() == ref.p->currentLoop() && ! twice.p->canGoBack(), "... so one Back undoes it");
+    }
+
+    // a locked layer's knob moved while a roll waits stays where it was put
+    {
+        Player s;
+        s.p->setLocked (sub::melodyLayer, true);
+        s.start();
+        s.blocks (200);
+        s.p->rollWithSeed (55);
+        setPlainOf (*s.p, ids::layerParam (sub::melodyLayer, "tone"), 0.9f);
+        s.blocks (blocksToBar - 200 + 8);
+        s.p->handlePendingActions();
+        const float tone = plainOf (*s.p, ids::layerParam (sub::melodyLayer, "tone"));
+        check (s.p->waiting() == Waiting::nothing && std::abs (tone - 0.9f) < 1.0e-6f,
+               "a locked layer's knob moved while a roll waits stays where it was put", String (tone, 3));
+    }
+
+    // stopped: at once; and a waiting roll does not wait for audio that stopped coming
+    {
+        Player s;
+        s.start (false);
+        s.blocks (4);
+        s.p->rollWithSeed (55);
+        check (s.p->waiting() == Waiting::nothing && s.p->currentLoop() == at55->currentLoop(), "stopped, a roll lands at once");
+
+        Player cut;
+        cut.start();
+        cut.blocks (4);
+        cut.p->rollWithSeed (55);
+        for (int i = 0; i < 12; ++i) cut.p->handlePendingActions();
+        check (cut.p->waiting() == Waiting::nothing && cut.p->currentLoop() == at55->currentLoop(),
+               "a roll waiting when the audio stops still lands");
+    }
+
+    // the DAW pressing the buttons
+    {
+        Player s;
+        s.start (false);
+        s.blocks (1);
+        auto* roll = s.p->apvts.getParameter (ids::roll);
+        const auto loop0 = s.p->currentLoop();
+        roll->setValueNotifyingHost (1.0f);
+        s.p->handlePendingActions();
+        const auto loop1 = s.p->currentLoop();
+        roll->setValueNotifyingHost (1.0f);
+        s.p->handlePendingActions();
+        const bool held = s.p->currentLoop() == loop1;
+        roll->setValueNotifyingHost (0.0f);
+        s.p->handlePendingActions();
+        check (! (loop1 == loop0) && held && s.p->currentLoop() == loop1, "the DAW pressing Roll rolls; holding it or letting go does nothing");
+
+        auto* back = s.p->apvts.getParameter (ids::back);
+        back->setValueNotifyingHost (1.0f);
+        back->setValueNotifyingHost (0.0f);
+        s.p->handlePendingActions();
+        check (s.p->currentLoop() == loop0, "the DAW pressing Back goes back");
+
+        auto* play = s.p->apvts.getParameter (ids::play);
+        play->setValueNotifyingHost (1.0f);
+        play->setValueNotifyingHost (0.0f);
+        s.blocks (1);
+        const bool started = s.p->isOwnTransportPlaying();
+        play->setValueNotifyingHost (1.0f);
+        play->setValueNotifyingHost (0.0f);
+        s.blocks (1);
+        check (started && ! s.p->isOwnTransportPlaying(), "the DAW pressing Play / stop starts and stops the app's own loop");
+    }
+
+    // MIDI learn
+    const String droneLock = ids::layerParam (sub::droneLayer, "lock");
+    {
+        Player s;
+        s.start (false);
+        s.blocks (1);
+        s.p->startLearning (ids::volume);
+        s.press (1, 60);
+        const bool noteRefused = s.p->learningTarget() == ids::volume;
+        s.cc (1, 21, 100);
+        check (noteRefused && s.p->learningTarget().isEmpty() && s.p->midiAssignment (ids::volume) == "CC 21, channel 1",
+               "MIDI learn: move a controller knob and it is Volume's (a pad cannot be a knob)", s.p->midiAssignment (ids::volume));
+        s.cc (1, 21, 0);
+        const float low = s.value (ids::volume);
+        s.cc (1, 21, 127);
+        const float high = s.value (ids::volume);
+        s.cc (2, 21, 0);
+        check (low == 0.0f && high == 1.0f && s.value (ids::volume) == 1.0f,
+               "... Volume follows it through its whole range, on the channel it was learned on",
+               String (low) + " .. " + String (high));
+
+        s.p->startLearning (ids::roll);
+        s.press (10, 36);
+        check (s.p->midiAssignment (ids::roll) == "note C1, channel 10", "MIDI learn: press a pad and it is Roll's", s.p->midiAssignment (ids::roll));
+
+        s.p->startLearning (droneLock);
+        s.cc (1, 30, 127);
+        const bool learnedOnly = ! s.p->isLocked (sub::droneLayer);
+        s.cc (1, 30, 0);
+        s.cc (1, 30, 127);
+        const bool on = s.p->isLocked (sub::droneLayer);
+        s.cc (1, 30, 127);
+        s.cc (1, 30, 0);
+        const bool stays = s.p->isLocked (sub::droneLayer);
+        s.cc (1, 30, 127);
+        check (learnedOnly && on && stays && ! s.p->isLocked (sub::droneLayer), "a controller button flips a lock on each press, not on letting go");
+
+        s.p->startLearning ("mood:5");
+        s.press (10, 40);
+        s.press (10, 40);
+        check (s.p->currentLoop().mood == 5 && plainOf (*s.p, ids::tempo) == (float) sub::mood (5).tempo,
+               "a pad on a mood clicks it: its scale, tempo and space");
+
+        s.p->startLearning (ids::space);
+        s.cc (1, 21, 64);
+        check (s.p->midiAssignment (ids::space) == "CC 21, channel 1" && s.p->midiAssignment (ids::volume).isEmpty(),
+               "learning a controller knob already in use moves it");
+        s.p->forgetMidi (ids::space);
+        const float space = s.value (ids::space);
+        s.cc (1, 21, 0);
+        check (s.p->midiAssignment (ids::space).isEmpty() && s.value (ids::space) == space, "Forget lets it go");
+    }
+
+    // kept on this computer: a new Sublyte has them, an open one picks up changes
+    {
+        Player pad;
+        pad.start (false);
+        pad.blocks (1);
+        check (pad.p->midiAssignment (ids::roll) == "note C1, channel 10" && pad.p->midiAssignment (droneLock) == "CC 30, channel 1",
+               "the assignments are kept: a new Sublyte has them");
+        const auto loop0 = pad.p->currentLoop();
+        pad.out.clear();
+        pad.send (MidiMessage::noteOn (10, 36, (uint8) 100));
+        pad.blocks (40);
+        pad.send (MidiMessage::noteOff (10, 36));
+        check (! (pad.p->currentLoop() == loop0) && peakOf (pad.out) == 0.0f, "the Roll pad rolls, and its note does not play",
+               "peak " + String (peakOf (pad.out)));
+        pad.out.clear();
+        pad.send (MidiMessage::noteOn (10, 38, (uint8) 100));
+        pad.blocks (40);
+        pad.send (MidiMessage::noteOff (10, 38));
+        check (peakOf (pad.out) > 0.0f, "... while other notes still play");
+
+        Thread::sleep (20);   // a newer file time than the one pad read
+        Player other;
+        other.start (false);
+        other.p->startLearning (ids::back);
+        other.press (10, 37);
+        for (int i = 0; i < 31; ++i) pad.p->handlePendingActions();
+        check (pad.p->midiAssignment (ids::back) == "note C#1, channel 10", "an open Sublyte picks up an assignment made in another",
+               pad.p->midiAssignment (ids::back));
+    }
+
+    // projects: 0.1.0's locks, and a button saved mid-press
+    {
+        auto a = std::make_unique<SublyteProcessor>();
+        MemoryBlock state;
+        a->getStateInformation (state);
+        auto xml = AudioProcessor::getXmlFromBinary (state.getData(), (int) state.getSize());
+        // what 0.1.0 saved: no lock parameters; the locks in LOOP
+        StringArray lockIds { ids::loopLock };
+        for (int l = 0; l < sub::numLayers; ++l) lockIds.add (ids::layerParam (l, "lock"));
+        auto* params = xml->getChildByName ("PARAMS");
+        for (int i = params->getNumChildElements(); --i >= 0;)
+            if (lockIds.contains (params->getChildElement (i)->getStringAttribute ("id")))
+                params->removeChildElement (params->getChildElement (i), true);
+        xml->getChildByName ("LOOP")->setAttribute ("locks", "10010");
+        MemoryBlock old;
+        AudioProcessor::copyXmlToBinary (*xml, old);
+        auto b = std::make_unique<SublyteProcessor>();
+        b->setStateInformation (old.getData(), (int) old.getSize());
+        check (locksOf (*b) == "10010", "a project saved by 0.1.0 re-opens with its locks", locksOf (*b));
+        xml->getChildByName ("LOOP")->setAttribute ("locks", "1");
+        AudioProcessor::copyXmlToBinary (*xml, old);
+        b->setStateInformation (old.getData(), (int) old.getSize());
+        check (locksOf (*b) == "10000", "... and a damaged one opens with what it has", locksOf (*b));
+
+        setPlainOf (*a, ids::roll, 1.0f);
+        a->getStateInformation (state);
+        auto c = std::make_unique<SublyteProcessor>();
+        c->setStateInformation (state.getData(), (int) state.getSize());
+        c->handlePendingActions();
+        check (c->currentLoop() == a->currentLoop(), "a project saved mid-press does not roll on opening");
+    }
+}
+
+// The right-click that starts MIDI learn (Learnable.h, the editor's menu).
+MouseEvent mouseAt (Component& c, Point<float> at, ModifierKeys::Flags button)
+{
+    const auto now = Time::getCurrentTime();
+    return MouseEvent (Desktop::getInstance().getMainMouseSource(), at, ModifierKeys (button), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                       &c, &c, now, at, now, 1, false);
+}
+
+void testLearnUi()
+{
+    section ("MIDI learn on screen");
+
+    Learnable<TextButton> button ("Roll", {});
+    button.setBounds (0, 0, 100, 30);
+    button.setVisible (true);
+    button.getProperties().set ("learn", ids::roll);
+    int clicks = 0;
+    button.onClick = [&clicks] { ++clicks; };
+    auto click = [&] (ModifierKeys::Flags which)
+    {
+        const auto e = mouseAt (button, { 50.0f, 15.0f }, which);
+        button.mouseDown (e);
+        button.mouseUp (e);
+    };
+    click (ModifierKeys::rightButtonModifier);
+    const int afterRight = clicks;
+    click (ModifierKeys::leftButtonModifier);
+    check (afterRight == 0 && clicks == 1, "a right-click on a button does not press it", String (afterRight) + " / " + String (clicks));
+
+    Learnable<Slider> slider;
+    slider.setSliderStyle (Slider::LinearHorizontal);
+    slider.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+    slider.setRange (0.0, 1.0);
+    slider.setValue (0.5);
+    slider.setBounds (0, 0, 200, 30);
+    slider.setVisible (true);
+    slider.getProperties().set ("learn", ids::volume);
+    auto press = [&] (ModifierKeys::Flags which)
+    {
+        const auto e = mouseAt (slider, { 190.0f, 15.0f }, which);
+        slider.mouseDown (e);
+        slider.mouseUp (e);
+    };
+    press (ModifierKeys::rightButtonModifier);
+    const double afterRightValue = slider.getValue();
+    press (ModifierKeys::leftButtonModifier);
+    check (afterRightValue == 0.5 && slider.getValue() > 0.8, "... nor move a slider",
+           String (afterRightValue, 2) + " / " + String (slider.getValue(), 2));
+
+    auto p = std::make_unique<SublyteProcessor>();
+    std::unique_ptr<AudioProcessorEditor> editor (p->createEditor());
+    auto* ed = dynamic_cast<SublyteEditor*> (editor.get());
+    editor->setSize (1000, 640);
+    std::function<Component* (Component&, const String&)> find = [&find] (Component& c, const String& target) -> Component*
+    {
+        for (auto* child : c.getChildren())
+        {
+            if (child->getProperties()["learn"].toString() == target) return child;
+            if (auto* found = find (*child, target)) return found;
+        }
+        return nullptr;
+    };
+    // every control the processor can learn has a place to right-click, except the fine-tune page's other layers
+    StringArray missing;
+    for (auto* prm : p->getParameters())
+        if (auto* r = dynamic_cast<RangedAudioParameter*> (prm); r != nullptr && find (*editor, r->paramID) == nullptr)
+            missing.add (r->paramID);
+    for (int m = 0; m < sub::numMoods; ++m)
+        if (find (*editor, "mood:" + String (m)) == nullptr) missing.add ("mood:" + String (m));
+    // the fine-tune page shows one layer at a time (the chords' until it is opened
+    // for another), and the mood is learned one button at a time
+    missing.strings.removeIf ([] (const String& id)
+    {
+        return id == ids::mood
+            || (! id.startsWith ("chords_") && (id.endsWith ("_attack") || id.endsWith ("_release") || id.endsWith ("_width")
+                                                || id.endsWith ("_move") || id.endsWith ("_air") || id.endsWith ("_shape")
+                                                || id.endsWith ("_space") || id.endsWith ("_octave")));
+    });
+    check (missing.isEmpty(), "every DAW parameter and mood button can be right-clicked to learn",
+           missing.isEmpty() ? String ("all") : "not: " + missing.joinIntoString (" "));
+
+    if (auto* knob = find (*editor, ids::volume))
+    {
+        ed->mouseDown (mouseAt (*knob, knob->getLocalBounds().getCentre().toFloat(), ModifierKeys::rightButtonModifier));
+        check (PopupMenu::dismissAllActiveMenus(), "right-clicking a control opens its MIDI menu");
+    }
+    ed->learnMidi (ids::spaceSize);
+    check (p->learningTarget() == ids::spaceSize, "Learn MIDI in the menu starts learning that control");
+}
+
+// ---------------------------------------------------------------------------
 // the built plugin, loaded like a DAW loads it
 struct TestPlayHead : public AudioPlayHead
 {
@@ -977,7 +1399,8 @@ void testPlugin (const String& path)
     for (auto* prm : a->getParameters()) byName[prm->getName (100)] = prm;
     bool namesOk = true;
     for (auto* n : { "Mood", "Key", "Chords", "Bars per chord", "Tempo", "Variation", "Space", "Volume",
-                     "Chords volume", "Drone sound", "Arpeggio on", "Melody real/synth" })
+                     "Chords volume", "Drone sound", "Arpeggio on", "Melody real/synth",
+                     "Roll", "Back", "Play / stop", "Chords lock", "Drone sound lock" })
         namesOk = namesOk && byName.count (n) > 0;
     check (namesOk, "has its parameters", String ((int) a->getParameters().size()) + " parameters");
 
@@ -1169,6 +1592,14 @@ int snapshots (const File& dir)
     shoot (*editor, "ui-small-main.png");
     ed->openFineTune (sub::chordsLayer);
     shoot (*editor, "ui-small-fine-tune.png");
+    // MIDI learn under way, and a roll waiting for the next bar (last: the roll lands later)
+    ed->closeFineTune();
+    editor->setSize (1000, 640);
+    ed->learnMidi (ids::volume);
+    proc->processBlock (buf, midi);   // the audio is running: the roll waits for its bar
+    proc->rollDice();
+    ed->refresh();
+    shoot (*editor, "ui-midi.png");
     editor.reset();
     return 0;
 }
@@ -1177,12 +1608,34 @@ int snapshots (const File& dir)
 int main (int argc, char* argv[])
 {
     ScopedJuceInitialiser_GUI juceInit;
+    std::cout << std::unitbuf;   // a crash shows the last check that ran
+
+    // CLAUDE.md invariant 4: everything Sublyte keeps on this computer (the MIDI
+    // assignments) goes to a folder of the tests' own, the loaded plugin's too.
+    settingsDir = File::getSpecialLocation (File::tempDirectory)
+                      .getChildFile ("SublyteTestHost-" + String::toHexString (Random::getSystemRandom().nextInt64()));
+    settingsDir.createDirectory();
+   #if JUCE_WINDOWS
+    _wputenv_s (L"SUBLYTE_SETTINGS_DIR", settingsDir.getFullPathName().toWideCharPointer());
+   #else
+    setenv ("SUBLYTE_SETTINGS_DIR", settingsDir.getFullPathName().toRawUTF8(), 1);
+   #endif
+    struct Tidy { ~Tidy() { settingsDir.deleteRecursively(); } } tidy;
+
     const String mode = argc > 1 ? argv[1] : "";
     const String arg = argc > 2 ? argv[2] : "";
 
     if (mode == "--bench") return bench();
     if (mode == "--snapshot") return snapshots (File::getCurrentWorkingDirectory().getChildFile (arg.isNotEmpty() ? arg : "snapshots"));
     if (mode == "--demo") return demos (File::getCurrentWorkingDirectory().getChildFile (arg.isNotEmpty() ? arg : "demos"));
+    if (mode == "--midi-test")   // the fast loop for MIDI control work: the dice, MIDI control, learn on screen
+    {
+        testDice();
+        testMidiControl();
+        testLearnUi();
+        std::cout << "\n" << passes << " passed, " << failures << " failed\n";
+        return failures;
+    }
     if (mode == "--test" || mode == "--engine-test")
     {
         testGenerator();
@@ -1193,6 +1646,8 @@ int main (int argc, char* argv[])
         testSavedLoop();
         testDice();
         testMoods();
+        testMidiControl();
+        testLearnUi();
         if (mode == "--test")
         {
             if (arg.isEmpty()) check (false, "--test needs the path of the built plugin");
@@ -1201,6 +1656,6 @@ int main (int argc, char* argv[])
         std::cout << "\n" << passes << " passed, " << failures << " failed\n";
         return failures;
     }
-    std::cout << "usage: SublyteTestHost --test <plugin> | --engine-test | --bench | --snapshot <dir> | --demo <dir>\n";
+    std::cout << "usage: SublyteTestHost --test <plugin> | --engine-test | --midi-test | --bench | --snapshot <dir> | --demo <dir>\n";
     return 100;
 }
