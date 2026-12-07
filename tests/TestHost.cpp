@@ -1155,6 +1155,9 @@ void testMidiControl()
         s.p->startLearning (ids::roll);
         s.press (10, 36);
         check (s.p->midiAssignment (ids::roll) == "note C1, channel 10", "MIDI learn: press a pad and it is Roll's", s.p->midiAssignment (ids::roll));
+        // before anything else saves the map (Forget does): learning saved it
+        check (std::make_unique<SublyteProcessor>()->midiAssignment (ids::roll) == "note C1, channel 10",
+               "... saved at once: a new Sublyte has it");
 
         s.p->startLearning (droneLock);
         s.cc (1, 30, 127);
