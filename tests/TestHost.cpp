@@ -1390,6 +1390,282 @@ void testLearnUi()
 }
 
 // ---------------------------------------------------------------------------
+// rules.md "Phones and tablets"
+
+MouseEvent dragAt (Component& c, Point<float> from, Point<float> to)
+{
+    const auto now = Time::getCurrentTime();
+    return MouseEvent (Desktop::getInstance().getMainMouseSource(), to, ModifierKeys (ModifierKeys::leftButtonModifier),
+                       0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, from, now, 1, from.getDistanceFrom (to) > 4.0f);
+}
+
+// The controls a finger presses (outermost only: a slider's text box or a
+// menu's text belongs to its slider or menu), with where they are on screen.
+void fingerControls (Component& root, Component& c, std::vector<std::pair<Component*, Rectangle<int>>>& out)
+{
+    for (auto* child : c.getChildren())
+    {
+        if (! child->isVisible()) continue;
+        auto* slider = dynamic_cast<Slider*> (child);
+        if (slider != nullptr && slider->getSliderStyle() == Slider::IncDecButtons)
+            fingerControls (root, *child, out);   // its - and + are what a finger presses
+        else if (dynamic_cast<Button*> (child) || slider != nullptr || dynamic_cast<ComboBox*> (child))
+            out.push_back ({ child, root.getLocalArea (child->getParentComponent(), child->getBounds()) });
+        else
+            fingerControls (root, *child, out);
+    }
+}
+
+void testPhone()
+{
+    section ("Phones and tablets");
+
+    auto p = std::make_unique<SublyteProcessor>();
+    std::unique_ptr<AudioProcessorEditor> editor (p->createEditor());
+    auto* ed = dynamic_cast<SublyteEditor*> (editor.get());
+
+    // which layout where: the desktop window wherever it fits at 860 x 550 or bigger
+    String wrong;
+    for (auto [w, h, wantPhone] : { std::tuple { 1000, 640, false }, std::tuple { 860, 550, false }, std::tuple { 1600, 1024, false },
+                                    std::tuple { 1180, 820, false }, std::tuple { 1024, 600, false }, std::tuple { 915, 412, true },
+                                    std::tuple { 844, 390, true }, std::tuple { 640, 360, true }, std::tuple { 900, 540, true } })
+    {
+        editor->setSize (w, h);
+        if (ed->phoneLayout() != wantPhone) wrong << w << "x" << h << " ";
+    }
+    check (wrong.isEmpty(), "the phone layout where the desktop window does not fit (phones), the desktop window where it does (tablets)",
+           wrong.isEmpty() ? String ("9 sizes") : "wrong at " + wrong);
+
+    // On every phone held sideways, from the smallest to the biggest: every control
+    // on the shown page is on screen, finger-sized, clear of the others and of the
+    // help line, and the other pages' controls are off screen
+    const std::vector<std::tuple<int, int>> phones = { { 640, 360 }, { 667, 375 }, { 780, 360 }, { 844, 390 }, { 915, 412 }, { 932, 430 } };
+    StringArray offScreen, tooSmall, overlapping, onTwoPages, underHelp;
+    int controlsSeen = 0;
+    for (int chords : { 4, 8 })
+    {
+        setPlainOf (*p, ids::chords, (float) chords);
+        for (auto [w, h] : phones)
+        {
+            editor->setSize (w, h);
+            std::map<Component*, int> pagesShowing;
+            for (int pg = 0; pg < SublyteEditor::numPages; ++pg)
+            {
+                ed->showPage (pg, false);
+                ed->refresh();
+                std::vector<std::pair<Component*, Rectangle<int>>> controls;
+                fingerControls (*editor, *editor, controls);
+                const String where = String (w) + "x" + String (h) + " page " + String (pg) + ": ";
+                std::vector<std::pair<Component*, Rectangle<int>>> shown;
+                for (auto& [c, r] : controls)
+                {
+                    if (! r.intersects (editor->getLocalBounds())) continue;   // another page's
+                    shown.push_back ({ c, r });
+                    ++pagesShowing[c];
+                    ++controlsSeen;
+                    const String name = c->getName().isNotEmpty() ? c->getName()
+                                      : (dynamic_cast<Button*> (c) ? dynamic_cast<Button*> (c)->getButtonText() : c->getComponentID());
+                    if (! editor->getLocalBounds().contains (r)) offScreen.addIfNotAlreadyThere (where + name);
+                    const auto* slider = dynamic_cast<Slider*> (c);
+                    const bool linear = slider != nullptr && ! slider->isRotary();
+                    if (std::min (r.getWidth(), r.getHeight()) < (linear ? 26 : 32))
+                        tooSmall.addIfNotAlreadyThere (where + name + " " + String (r.getWidth()) + "x" + String (r.getHeight()));
+                }
+                for (size_t i = 0; i < shown.size(); ++i)
+                    for (size_t j = i + 1; j < shown.size(); ++j)
+                        if (shown[i].second.intersects (shown[j].second))
+                            overlapping.addIfNotAlreadyThere (where + shown[i].second.toString() + " / " + shown[j].second.toString());
+                const auto bottomOfPage = ed->phonePageArea().getBottom();
+                for (auto& [c, r] : shown)
+                    if (r.getBottom() > bottomOfPage) underHelp.addIfNotAlreadyThere (where + r.toString());
+            }
+            for (auto& [c, n] : pagesShowing)
+                if (n != 1 && n != SublyteEditor::numPages) onTwoPages.add (String (w) + "x" + String (h) + ": " + String (n) + " pages");
+        }
+    }
+    setPlainOf (*p, ids::chords, 4.0f);
+    check (offScreen.isEmpty(), "phones: every control on the shown page is wholly on screen", offScreen.isEmpty() ? String (controlsSeen) + " seen" : offScreen.joinIntoString (", "));
+    check (tooSmall.isEmpty(), "phones: buttons, menus and knobs at least 32 points, sliders 26", tooSmall.joinIntoString (", "));
+    check (overlapping.isEmpty(), "phones: no two controls overlap", overlapping.joinIntoString (", "));
+    check (underHelp.isEmpty(), "phones: the help line is clear of the controls", underHelp.joinIntoString (", "));
+    check (onTwoPages.isEmpty(), "phones: a control is on one page, or on every page (the header)", onTwoPages.joinIntoString (", "));
+
+    // Fine-tune and Instruments, which cover the page: finger-sized too, and on
+    // screen (the instrument list scrolls: its switches only need the size)
+    StringArray panelsWrong;
+    int panelControls = 0;
+    for (auto [w, h] : phones)
+    {
+        editor->setSize (w, h);
+        ed->showPage (SublyteEditor::layersPage, false);
+        for (int which = 0; which < 2; ++which)
+        {
+            if (which == 0) ed->openFineTune (sub::arpLayer);
+            else ed->showInstruments (true, false);
+            Component* panel = nullptr;
+            for (auto* child : editor->getChildren())
+                if ((which == 0 ? dynamic_cast<FineTunePanel*> (child) != nullptr : dynamic_cast<InstrumentPanel*> (child) != nullptr) && child->isVisible())
+                    panel = child;
+            if (panel == nullptr) { panelsWrong.add ("no panel " + String (which)); continue; }
+            std::vector<std::pair<Component*, Rectangle<int>>> controls;
+            fingerControls (*editor, *panel, controls);
+            for (auto& [c, r] : controls)
+            {
+                ++panelControls;
+                const bool scrolls = c->findParentComponentOfClass<Viewport>() != nullptr;
+                const auto* slider = dynamic_cast<Slider*> (c);
+                const bool linear = slider != nullptr && ! slider->isRotary();
+                const String where = String (w) + "x" + String (h) + (which == 0 ? " fine-tune " : " instruments ")
+                                   + (c->getName().isNotEmpty() ? c->getName() : (dynamic_cast<Button*> (c) ? dynamic_cast<Button*> (c)->getButtonText() : String())) + " ";
+                if (std::min (r.getWidth(), r.getHeight()) < (linear ? 26 : 32)) panelsWrong.addIfNotAlreadyThere (where + String (r.getWidth()) + "x" + String (r.getHeight()));
+                if (! scrolls && ! ed->phonePageArea().contains (r)) panelsWrong.addIfNotAlreadyThere (where + "off the page " + r.toString());
+            }
+            if (which == 0) ed->closeFineTune();
+            else ed->showInstruments (false, false);
+        }
+    }
+    check (panelsWrong.isEmpty(), "phones: Fine-tune and Instruments are finger-sized and on the page",
+           panelsWrong.isEmpty() ? String (panelControls) + " seen" : panelsWrong.joinIntoString (", "));
+
+    // pages: the names at the top, a sideways swipe, and not a swipe on a knob
+    touch::mouseCountsAsTouch() = true;
+    editor->setSize (844, 390);
+    ed->showPage (SublyteEditor::loopPage, false);
+    const auto mid = ed->phonePageArea().getCentre().toFloat();
+    ed->mouseUp (dragAt (*editor, mid, mid.translated (-200.0f, 10.0f)));
+    const int afterLeftSwipe = ed->shownPage();
+    ed->mouseUp (dragAt (*editor, mid, mid.translated (-200.0f, 10.0f)));
+    ed->mouseUp (dragAt (*editor, mid, mid.translated (-200.0f, 10.0f)));   // already the last page
+    const int atEnd = ed->shownPage();
+    ed->mouseUp (dragAt (*editor, mid, mid.translated (200.0f, 0.0f)));
+    const int afterRightSwipe = ed->shownPage();
+    ed->mouseUp (dragAt (*editor, mid, mid.translated (-30.0f, 0.0f)));    // too short
+    ed->mouseUp (dragAt (*editor, mid, mid.translated (-120.0f, 100.0f))); // more down than across
+    check (afterLeftSwipe == 1 && atEnd == 2 && afterRightSwipe == 1 && ed->shownPage() == 1,
+           "a sideways swipe changes the page; a short or a downward one does not",
+           String (afterLeftSwipe) + " " + String (atEnd) + " " + String (afterRightSwipe) + " " + String (ed->shownPage()));
+
+    std::function<Component* (Component&, const String&)> find = [&find] (Component& c, const String& target) -> Component*
+    {
+        for (auto* child : c.getChildren())
+        {
+            if (child->getProperties()["learn"].toString() == target) return child;
+            if (auto* found = find (*child, target)) return found;
+        }
+        return nullptr;
+    };
+    ed->showPage (SublyteEditor::mixPage, false);
+    if (auto* knob = find (*editor, ids::volume))
+    {
+        const auto c = knob->getLocalBounds().getCentre().toFloat();
+        ed->mouseUp (dragAt (*knob, c, c.translated (120.0f, 0.0f)));   // toward the Layers page
+        check (ed->shownPage() == SublyteEditor::mixPage, "a swipe that starts on a knob turns the knob, not the page");
+    }
+
+    ed->openFineTune (sub::arpLayer);
+    ed->showPage (SublyteEditor::loopPage);
+    check (! ed->fineTuneShown(), "the page names close Fine-tune");
+    ed->showInstruments (true, false);
+    ed->showPage (SublyteEditor::layersPage);
+    check (! ed->instrumentsShown(), "... and Instruments");
+
+    // a touch: a tap presses, a swipe across a button does not, a long press opens the MIDI menu
+    ed->showPage (SublyteEditor::loopPage, false);
+    auto* roll = dynamic_cast<Learnable<DiceButton>*> (find (*editor, ids::roll));
+    if (roll != nullptr)
+    {
+        // (a test's mouse is never over a button, so JUCE takes a drag off it: watch the press itself)
+        struct Downs : Button::Listener
+        {
+            int n = 0;
+            void buttonClicked (Button*) override {}
+            void buttonStateChanged (Button* b) override { n += b->isDown() ? 1 : 0; }
+        } downs;
+        roll->addListener (&downs);
+        const auto c = roll->getLocalBounds().getCentre().toFloat();
+        roll->mouseDown (mouseAt (*roll, c, ModifierKeys::leftButtonModifier));
+        roll->mouseDrag (dragAt (*roll, c, c.translated (-8.0f, 0.0f)));
+        roll->mouseDrag (dragAt (*roll, c, c.translated (-60.0f, 0.0f)));
+        roll->mouseUp (dragAt (*roll, c, c.translated (-60.0f, 0.0f)));
+        const bool rolledBySwipe = p->canGoBack() || downs.n > 0;
+        roll->removeListener (&downs);
+        roll->mouseDown (mouseAt (*roll, c, ModifierKeys::leftButtonModifier));
+        roll->longPressForTests();
+        roll->mouseUp (mouseAt (*roll, c, ModifierKeys::leftButtonModifier));
+        const bool rolledByLongPress = p->canGoBack();
+        const auto menuFor = ed->lastLearnMenuForTests();
+        PopupMenu::dismissAllActiveMenus();
+        roll->mouseDown (mouseAt (*roll, c, ModifierKeys::leftButtonModifier));
+        roll->mouseUp (mouseAt (*roll, c, ModifierKeys::leftButtonModifier));
+        check (! rolledBySwipe, "a swipe across Roll does not press it or roll");
+        check (! rolledByLongPress && menuFor == ids::roll, "a long press on Roll opens its MIDI menu, and does not roll", menuFor);
+        check (p->canGoBack(), "a tap on Roll rolls");
+    }
+    else check (false, "Roll found");
+
+    ed->showPage (SublyteEditor::mixPage, false);
+    if (auto* knob = dynamic_cast<Learnable<Slider>*> (find (*editor, ids::volume)))
+    {
+        const double before = knob->getValue();
+        const auto c = knob->getLocalBounds().getCentre().toFloat();
+        knob->mouseDown (mouseAt (*knob, c, ModifierKeys::leftButtonModifier));
+        knob->longPressForTests();
+        knob->mouseDrag (dragAt (*knob, c, c.translated (0.0f, -80.0f)));
+        knob->mouseUp (dragAt (*knob, c, c.translated (0.0f, -80.0f)));
+        const auto menuFor = ed->lastLearnMenuForTests();
+        PopupMenu::dismissAllActiveMenus();
+        check (menuFor == ids::volume && knob->getValue() == before, "a long press on a knob opens its MIDI menu and leaves the knob alone", menuFor);
+        knob->mouseDown (mouseAt (*knob, c, ModifierKeys::leftButtonModifier));
+        knob->mouseDrag (dragAt (*knob, c, c.translated (0.0f, -80.0f)));
+        knob->mouseUp (dragAt (*knob, c, c.translated (0.0f, -80.0f)));
+        check (knob->getValue() > before, "a drag on a knob turns it", String (before, 2) + " -> " + String (knob->getValue(), 2));
+    }
+    else check (false, "the Volume knob found");
+
+    ed->showPage (SublyteEditor::layersPage, false);
+    const auto soundId = ids::layerParam (sub::droneLayer, "sound");
+    if (auto* menu = dynamic_cast<Learnable<ComboBox>*> (find (*editor, soundId)))
+    {
+        const auto c = menu->getLocalBounds().getCentre().toFloat();
+        menu->mouseDown (mouseAt (*menu, c, ModifierKeys::leftButtonModifier));
+        menu->longPressForTests();
+        menu->mouseUp (mouseAt (*menu, c, ModifierKeys::leftButtonModifier));
+        check (ed->lastLearnMenuForTests() == soundId, "a long press on a sound menu opens its MIDI menu", ed->lastLearnMenuForTests());
+        PopupMenu::dismissAllActiveMenus();
+    }
+    else check (false, "the Drone's sound menu found");
+
+    // the help line: a touched control's help stays a few seconds, then the notes of the scale
+    ed->showPage (SublyteEditor::loopPage, false);
+    for (int i = 0; i < 30 * 10; ++i) ed->refresh();   // the first help has gone
+    const bool restsOnNotes = ed->helpText().startsWith ("Notes in ");
+    if (roll != nullptr)
+    {
+        ed->mouseEnter (mouseAt (*roll, {}, ModifierKeys::leftButtonModifier));
+        ed->mouseExit (mouseAt (*roll, {}, ModifierKeys::leftButtonModifier));
+        for (int i = 0; i < 30 * 3; ++i) ed->refresh();
+        const bool stays = ed->helpText().startsWith ("Roll new chords");
+        for (int i = 0; i < 30 * 2; ++i) ed->refresh();
+        check (restsOnNotes && stays && ed->helpText().startsWith ("Notes in "),
+               "phones: the help line shows the notes of the scale, and a touched control's help for a few seconds", ed->helpText());
+    }
+    ed->learnMidi (ids::volume);
+    ed->refresh();
+    check (ed->helpText().contains ("Press and hold it again to stop"), "on a touch screen the help says press and hold, not right-click", ed->helpText());
+    p->stopLearning();
+    touch::mouseCountsAsTouch() = false;
+
+    // a tablet: the desktop window, fitted and centred
+    editor->setSize (1180, 820);
+    std::vector<std::pair<Component*, Rectangle<int>>> controls;
+    fingerControls (*editor, *editor, controls);
+    int outside = 0;
+    for (auto& [c, r] : controls) outside += editor->getLocalBounds().contains (r) ? 0 : 1;
+    check (! ed->phoneLayout() && outside == 0, "a tablet gets the desktop window, every control on screen", String (outside) + " outside");
+    editor.reset();
+}
+
+// ---------------------------------------------------------------------------
 // rules.md "More strings and an instrument panel"
 void testInstruments()
 {
@@ -1914,6 +2190,35 @@ int snapshots (const File& dir)
     ed->refresh();
     shoot (*editor, "ui-instruments.png");
     ed->showInstruments (false, false);
+
+    // rules.md "Phones and tablets": a phone held sideways (iPhone 14, 844 x 390;
+    // a Samsung, 780 x 360; the smallest, 640 x 360), and a tablet
+    touch::mouseCountsAsTouch() = true;   // what a phone says: "press and hold", "this device"
+    for (auto [w, h, name] : { std::tuple { 844, 390, "phone" }, std::tuple { 780, 360, "phone-samsung" }, std::tuple { 640, 360, "phone-small" } })
+    {
+        editor->setSize (w, h);
+        const char* pages[] = { "loop", "layers", "mix" };
+        for (int pg = 0; pg < SublyteEditor::numPages; ++pg)
+        {
+            ed->showPage (pg, false);
+            ed->refresh();
+            shoot (*editor, "ui-" + String (name) + "-" + pages[pg] + ".png");
+        }
+        ed->showPage (SublyteEditor::layersPage, false);
+        ed->openFineTune (sub::arpLayer);
+        shoot (*editor, "ui-" + String (name) + "-fine-tune.png");
+        ed->closeFineTune();
+        ed->showInstruments (true, false);
+        ed->refresh();
+        shoot (*editor, "ui-" + String (name) + "-instruments.png");
+        ed->showInstruments (false, false);
+        ed->showPage (SublyteEditor::loopPage, false);
+    }
+    editor->setSize (1180, 820);   // a tablet (also a touch screen)
+    ed->refresh();
+    shoot (*editor, "ui-tablet.png");
+    touch::mouseCountsAsTouch() = false;
+
     // MIDI learn under way, and a roll waiting for the next bar (last: the roll lands later)
     editor->setSize (1000, 640);
     ed->learnMidi (ids::volume);
@@ -1922,6 +2227,100 @@ int snapshots (const File& dir)
     ed->refresh();
     shoot (*editor, "ui-midi.png");
     editor.reset();
+    return 0;
+}
+
+// docs/play-store: the pictures Google Play asks for. Phone screenshots of a
+// phone held sideways (800 x 400 drawn at twice the size, 1600 x 800: Play takes
+// nothing longer than 2:1), the 512 x 512 icon, and the 1024 x 500 feature graphic.
+int storePictures (const File& dir, const File& iconFile)
+{
+    const auto icon = ImageFileFormat::loadFrom (iconFile);
+    if (! icon.isValid()) { std::cout << "no icon at " << iconFile.getFullPathName() << "\n"; return 1; }
+    dir.createDirectory();
+    auto save = [&dir] (const Image& image, const String& name)
+    {
+        const auto file = dir.getChildFile (name);
+        file.deleteFile();
+        FileOutputStream out (file);
+        PNGImageFormat().writeImageToStream (image, out);
+        std::cout << "  wrote " << file.getFullPathName() << " (" << image.getWidth() << " x " << image.getHeight() << ")\n";
+    };
+
+    AudioProcessor::setTypeOfNextNewPlugin (AudioProcessor::wrapperType_Standalone);
+    auto proc = std::make_unique<SublyteProcessor>();
+    AudioProcessor::setTypeOfNextNewPlugin (AudioProcessor::wrapperType_Undefined);
+    proc->prepareToPlay (48000.0, 512);
+    proc->setPlaying (true);
+    AudioBuffer<float> buf (2, 512);
+    MidiBuffer midi;
+    for (int i = 0; i < (int) (10.0 * 48000.0 / 512); ++i) { buf.clear(); proc->processBlock (buf, midi); }
+
+    touch::mouseCountsAsTouch() = true;   // what a phone says
+    {
+        std::unique_ptr<AudioProcessorEditor> editor (proc->createEditor());
+        auto* ed = dynamic_cast<SublyteEditor*> (editor.get());
+        editor->setSize (800, 400);
+        auto shot = [&] (const String& name)
+        {
+            ed->refresh();
+            MessageManager::getInstance()->runDispatchLoopUntil (150);
+            save (editor->createComponentSnapshot (editor->getLocalBounds(), true, 2.0f).convertedToFormat (Image::RGB), name);
+        };
+        const char* pages[] = { "loop", "layers", "mix" };
+        for (int pg = 0; pg < SublyteEditor::numPages; ++pg)
+        {
+            ed->showPage (pg, false);
+            shot ("phone-" + String (pg + 1) + "-" + pages[pg] + ".png");
+        }
+        ed->showInstruments (true, false);
+        shot ("phone-4-instruments.png");
+    }
+    touch::mouseCountsAsTouch() = false;
+
+    // Play rounds the icon's corners itself (a fifth of its size) and wants it
+    // square to the edges: the app's tile, stretched to fill the square
+    Rectangle<int> tile;
+    for (int y = 0; y < icon.getHeight(); ++y)
+        for (int x = 0; x < icon.getWidth(); ++x)
+            if (icon.getPixelAt (x, y).getAlpha() > 128) tile = tile.isEmpty() ? Rectangle<int> (x, y, 1, 1) : tile.getUnion ({ x, y, 1, 1 });
+    const float k = 512.0f / (float) tile.getWidth();
+    Image icon512 (Image::RGB, 512, 512, true);
+    {
+        Graphics g (icon512);
+        g.fillAll (icon.getPixelAt (tile.getCentreX(), tile.getY() + tile.getHeight() / 8));
+        g.setImageResamplingQuality (Graphics::highResamplingQuality);
+        g.setOpacity (1.0f);
+        g.drawImage (icon, Rectangle<float> (-(float) tile.getX() * k, -(float) tile.getY() * k, (float) icon.getWidth() * k, (float) icon.getHeight() * k));
+    }
+    save (icon512, "icon-512.png");
+
+    // the night sky of the app, its icon, its name and what it is
+    Image feature (Image::RGB, 1024, 500, true);
+    {
+        Graphics g (feature);
+        g.setGradientFill (ColourGradient (theme::bgTop, 0.0f, 0.0f, theme::bgBottom, 0.0f, 500.0f, false));
+        g.fillAll();
+        g.setGradientFill (ColourGradient (theme::glow.withAlpha (0.14f), 250.0f, 250.0f, theme::glow.withAlpha (0.0f), 250.0f + 600.0f, 250.0f, true));
+        g.fillAll();
+        Random r (7);
+        for (int i = 0; i < 70; ++i)
+        {
+            const float x = r.nextFloat() * 1024.0f, y = r.nextFloat() * 500.0f, s = 1.0f + r.nextFloat() * 1.8f;
+            g.setColour (theme::text.withAlpha (0.08f + r.nextFloat() * 0.14f));
+            g.fillEllipse (x, y, s, s);
+        }
+        g.setImageResamplingQuality (Graphics::highResamplingQuality);
+        g.setOpacity (1.0f);   // an image is drawn at the last colour's opacity: a faint star's
+        g.drawImage (icon, Rectangle<float> (110.0f, 120.0f, 260.0f, 260.0f));
+        g.setColour (theme::text);
+        g.setFont (theme::font (104.0f).withExtraKerningFactor (0.12f));
+        g.drawText ("sublyte", Rectangle<float> (430.0f, 140.0f, 560.0f, 120.0f), Justification::centredLeft);
+        g.setColour (theme::dim);
+        g.setFont (theme::font (34.0f));
+        g.drawText ("Calm chord loops to jam over", Rectangle<float> (436.0f, 268.0f, 560.0f, 50.0f), Justification::centredLeft);
+    }
+    save (feature, "feature-graphic.png");
     return 0;
 }
 } // namespace
@@ -1948,7 +2347,15 @@ int main (int argc, char* argv[])
 
     if (mode == "--bench") return bench();
     if (mode == "--snapshot") return snapshots (File::getCurrentWorkingDirectory().getChildFile (arg.isNotEmpty() ? arg : "snapshots"));
+    if (mode == "--store") return storePictures (File::getCurrentWorkingDirectory().getChildFile (arg.isNotEmpty() ? arg : "docs/play-store/pictures"),
+                                                File::getCurrentWorkingDirectory().getChildFile ("assets/icon/icon.png"));
     if (mode == "--demo") return demos (File::getCurrentWorkingDirectory().getChildFile (arg.isNotEmpty() ? arg : "demos"));
+    if (mode == "--phone-test")   // the fast loop for the phone layout
+    {
+        testPhone();
+        std::cout << "\n" << passes << " passed, " << failures << " failed\n";
+        return failures;
+    }
     if (mode == "--midi-test")   // the fast loop for MIDI control work: the dice, MIDI control, learn on screen
     {
         testDice();
@@ -1970,6 +2377,7 @@ int main (int argc, char* argv[])
         testMidiControl();
         testLearnUi();
         testInstruments();
+        testPhone();
         if (mode == "--test")
         {
             if (arg.isEmpty()) check (false, "--test needs the path of the built plugin");
@@ -1978,6 +2386,6 @@ int main (int argc, char* argv[])
         std::cout << "\n" << passes << " passed, " << failures << " failed\n";
         return failures;
     }
-    std::cout << "usage: SublyteTestHost --test <plugin> | --engine-test | --midi-test | --bench | --snapshot <dir> | --demo <dir>\n";
+    std::cout << "usage: SublyteTestHost --test <plugin> | --engine-test | --midi-test | --phone-test | --bench | --snapshot <dir> | --demo <dir> | --store <dir>\n";
     return 100;
 }

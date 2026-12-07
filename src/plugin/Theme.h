@@ -36,6 +36,7 @@ public:
     juce::Font getComboBoxFont (juce::ComboBox&) override;
     void positionComboBoxText (juce::ComboBox&, juce::Label&) override;
     juce::Font getPopupMenuFont() override;
+    juce::PopupMenu::Options getOptionsForComboBoxPopupMenu (juce::ComboBox&, juce::Label&) override;
     void drawPopupMenuBackground (juce::Graphics&, int w, int h) override;
     juce::Font getLabelFont (juce::Label&) override;
     juce::Button* createSliderButton (juce::Slider&, bool isIncrement) override;

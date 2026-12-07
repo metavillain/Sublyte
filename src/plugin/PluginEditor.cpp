@@ -7,8 +7,13 @@
 
 namespace
 {
-const char* defaultHelp = "Pick a mood, roll the dice, press play, and jam along. "
-                          "Right-click a control to play it from a MIDI controller.";
+juce::String defaultHelp()
+{
+    return touch::screenIsTouch() ? "Pick a mood, roll the dice, press play, and jam along. "
+                                    "Press and hold a control to play it from a MIDI controller."
+                                  : "Pick a mood, roll the dice, press play, and jam along. "
+                                    "Right-click a control to play it from a MIDI controller.";
+}
 
 void setHelp (juce::Component& c, const juce::String& text) { c.getProperties().set ("help", text); }
 
@@ -123,7 +128,7 @@ void ChordCard::paint (juce::Graphics& g)
 
 void ChordCard::mouseUp (const juce::MouseEvent& e)
 {
-    if (onClick && getLocalBounds().contains (e.getPosition())) onClick (index);
+    if (onClick && getLocalBounds().contains (e.getPosition()) && ! e.mouseWasDraggedSinceMouseDown()) onClick (index);
 }
 
 // ---------------------------------------------------------------------------
@@ -284,7 +289,8 @@ void LayerCard::paint (juce::Graphics& g)
     g.setColour (onSwitch.getToggleState() ? colour.withAlpha (0.45f) : theme::edge);
     g.drawRoundedRectangle (b, 14.0f, 1.2f);
 
-    const auto head = b.reduced (14.0f * k, 10.0f * k).removeFromTop (24.0f * k);
+    // the name: on its own line on a phone, beside the padlock on the desktop
+    const auto head = phone ? nameArea : b.reduced (14.0f * k, 10.0f * k).removeFromTop (24.0f * k);
     const float dotR = 5.0f * k;
     const juce::Point<float> dot (head.getX() + dotR, head.getCentreY());
     if (onSwitch.getToggleState() && glow > 0.01f)
@@ -300,12 +306,63 @@ void LayerCard::paint (juce::Graphics& g)
     g.setFont (theme::font (17.0f * k, true));
     // the name stops short of the padlock
     g.drawFittedText (sub::layerName (layer),
-                      head.withTrimmedLeft (18.0f * k).withRight ((float) lock.getX() - 4.0f).toNearestInt(),
+                      (phone ? head.withTrimmedLeft (18.0f * k) : head.withTrimmedLeft (18.0f * k).withRight ((float) lock.getX() - 4.0f)).toNearestInt(),
                       juce::Justification::centredLeft, 1, 0.8f);
+}
+
+void LayerCard::setPhone (bool shouldBePhone, float pointScale)
+{
+    if (phone == shouldBePhone && pk == pointScale) return;
+    phone = shouldBePhone;
+    pk = pointScale;
+    resized();
+    repaint();
 }
 
 void LayerCard::resized()
 {
+    if (phone)
+    {
+        // rules.md "Phones and tablets": a narrow card, everything stacked and sized for fingers
+        k = pk;
+        auto s = [this] (float v) { return juce::roundToInt (v * pk); };
+        auto b = getLocalBounds().reduced (s (12), s (10));
+        nameArea = b.removeFromTop (s (22)).toFloat();
+        b.removeFromTop (s (4));
+        auto row = b.removeFromTop (s (36));
+        onSwitch.setBounds (row.removeFromRight (s (56)));
+        row.removeFromRight (s (6));
+        lock.setBounds (row.removeFromRight (s (40)));
+        b.removeFromTop (s (6));
+        sound.setBounds (b.removeFromTop (s (36)));
+        b.removeFromTop (s (6));
+        auto bottom = b.removeFromBottom (s (36));
+        if (layer == sub::arpLayer)
+        {
+            speed.setBounds (bottom.removeFromLeft ((bottom.getWidth() - s (6)) / 2));
+            bottom.removeFromLeft (s (6));
+        }
+        fineTune.setBounds (bottom);
+        b.removeFromBottom (s (6));
+        levelLabel.setBounds (b.removeFromTop (s (16)));
+        levelLabel.setFont (theme::font (13.0f * pk));
+        level.setBounds (b.removeFromTop (s (30)));
+        b.removeFromTop (s (4));
+        const int labelH = s (15);
+        blendLabel.setFont (theme::font (12.5f * pk));
+        toneLabel.setFont (theme::font (12.5f * pk));
+        const int knobSize = juce::jlimit (16, s (64), juce::jmin (b.getHeight() - labelH, b.getWidth() / 2 - s (6)));
+        const int groupY = b.getY() + (b.getHeight() - knobSize - labelH) / 2;
+        const int cellW = b.getWidth() / 2;
+        for (auto [knob, label, i] : { std::tuple { &blend, &blendLabel, 0 }, std::tuple { &tone, &toneLabel, 1 } })
+        {
+            const int x = b.getX() + i * cellW;
+            knob->setBounds (x + (cellW - knobSize) / 2, groupY, knobSize, knobSize);
+            label->setBounds (x, groupY + knobSize, cellW, labelH);
+        }
+        return;
+    }
+
     // everything scales with the card, which scales with the window
     k = juce::jlimit (0.6f, 1.8f, (float) getHeight() / 232.0f);
     auto s = [this] (float v) { return juce::roundToInt (v * k); };
@@ -447,12 +504,53 @@ void FineTunePanel::paint (juce::Graphics& g)
     g.drawText (juce::String (sub::layerName (layer)) + " sound: fine-tune", head, juce::Justification::centredLeft);
     g.setColour (theme::dim);
     g.setFont (theme::font (13.0f));
-    g.drawText ("Every knob starts in the middle: the sound as the preset made it.",
-                head.translated (0.0f, 22.0f), juce::Justification::centredLeft);
+    g.drawFittedText ("Every knob starts in the middle: the sound as the preset made it.",
+                      head.translated (0.0f, 22.0f).withRight ((float) reset.getX() - 8.0f).toNearestInt(),
+                      juce::Justification::centredLeft, 1, 0.9f);
+}
+
+void FineTunePanel::setPhone (bool shouldBePhone, float pointScale)
+{
+    if (phone == shouldBePhone && pk == pointScale) return;
+    phone = shouldBePhone;
+    pk = pointScale;
+    resized();
 }
 
 void FineTunePanel::resized()
 {
+    if (phone)
+    {
+        // two rows of five: the nine knobs, then the octave
+        auto s = [this] (float v) { return juce::roundToInt (v * pk); };
+        auto b = getLocalBounds().reduced (s (18), s (12));
+        auto head = b.removeFromTop (s (44));
+        done.setBounds (head.removeFromRight (s (90)).withSizeKeepingCentre (s (90), s (38)));
+        head.removeFromRight (s (8));
+        reset.setBounds (head.removeFromRight (s (170)).withSizeKeepingCentre (s (170), s (38)));
+        b.removeFromTop (s (4));
+        const int cols = 5, rowH = b.getHeight() / 2, cellW = b.getWidth() / cols;
+        const int labelH = s (20);
+        const int knobSize = juce::jmin (cellW - s (12), rowH - labelH - s (4));
+        for (int i = 0; i <= numKnobs; ++i)
+        {
+            const auto cell = juce::Rectangle<int> (b.getX() + (i % cols) * cellW, b.getY() + (i / cols) * rowH, cellW, rowH);
+            const int top = cell.getY() + (rowH - knobSize - labelH) / 2;
+            if (i < numKnobs)
+            {
+                knobs[i].setBounds (cell.getX() + (cellW - knobSize) / 2, top, knobSize, knobSize);
+                labels[i].setBounds (cell.getX(), top + knobSize, cellW, labelH);
+            }
+            else
+            {
+                const int h = std::max (36, s (40));
+                octave.setBounds (cell.withSizeKeepingCentre (juce::jmin (cellW - s (4), s (124)), h).withY (top + (knobSize - h) / 2));
+                octaveLabel.setBounds (cell.getX(), top + knobSize, cellW, labelH);
+            }
+        }
+        return;
+    }
+
     auto b = getLocalBounds().reduced (23, 17);
     auto head = b.removeFromTop (48);
     done.setBounds (head.removeFromRight (90).withSizeKeepingCentre (90, 30));
@@ -550,7 +648,10 @@ void InstrumentPanel::Row::paint (juce::Graphics& g)
 
 void InstrumentPanel::Row::resized()
 {
-    toggle.setBounds (getLocalBounds().removeFromRight (juce::roundToInt (40.0f * k)).reduced (0, juce::roundToInt (3.0f * k)));
+    if (minRowHeight > 0)
+        toggle.setBounds (getLocalBounds().removeFromRight (juce::roundToInt (56.0f * k)));
+    else
+        toggle.setBounds (getLocalBounds().removeFromRight (juce::roundToInt (40.0f * k)).reduced (0, juce::roundToInt (3.0f * k)));
 }
 
 InstrumentPanel::InstrumentPanel (SublyteProcessor& p) : proc (p)
@@ -635,10 +736,15 @@ void InstrumentPanel::refresh()
     }
 }
 
-void InstrumentPanel::setScale (float s)
+void InstrumentPanel::setScale (float s, int minRows)
 {
     k = s;
-    for (auto& r : rows) r->k = s;
+    minRowHeight = minRows;
+    for (auto& r : rows)
+    {
+        r->k = s;
+        r->minRowHeight = minRows;
+    }
     resized();
 }
 
@@ -662,7 +768,8 @@ void InstrumentPanel::paint (juce::Graphics& g)
     g.drawText ("Instruments", head.removeFromTop (30.0f * k), juce::Justification::centredLeft);
     g.setColour (theme::dim);
     g.setFont (theme::font (13.5f * k));
-    g.drawText ("Off: the dice skip it and the menus leave it out. Kept on this computer.",
+    g.drawText (juce::String ("Off: the dice skip it and the menus leave it out. Kept on this ")
+                    + (touch::screenIsTouch() ? "device." : "computer."),
                 head.removeFromTop (20.0f * k), juce::Justification::centredLeft);
 
     // what the dots mean, in the layers' own colours
@@ -697,7 +804,7 @@ void InstrumentPanel::resized()
 
     // Two columns, the groups taking turns: the bowed and plucked strings side
     // by side at the top, keys and synth sounds under them.
-    const int rowH = s (23), headH = s (27), gap = s (22);
+    const int rowH = std::max (s (23), minRowHeight), headH = s (27), gap = s (22);
     int height[2] = { 0, 0 };
     for (size_t h = 0; h < headingGroup.size(); ++h)
     {
@@ -769,7 +876,7 @@ SublyteEditor::SublyteEditor (SublyteProcessor& p)
 
     infoButton.onClick = []
     {
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Sublyte",
+        const juce::String about =
             "A calm loop synth for jamming.\n\n"
             "Recordings, all public domain (CC0):\n"
             "VSCO 2 Community Edition by Versilian Studios, recorded by Sam Gossner and "
@@ -777,7 +884,14 @@ SublyteEditor::SublyteEditor (SublyteProcessor& p)
             "The Versilian Community Sample Library (dan tranh, bowed psaltery). github.com/sgossner/VCSL\n"
             "From the sfzinstruments collection: the Karoryfer x bigcat cello, played by Kamila "
             "Borowiak; the Aliexpress erhu; Cithara Barbarica; the Hungarian zither. github.com/sfzinstruments\n\n"
-            "Built with JUCE. Licence: AGPLv3.\n\n" + SampleBank::report());
+            "Built with JUCE. Licence: AGPLv3.\n\n" + SampleBank::report();
+       #if JUCE_IOS || JUCE_ANDROID
+        // rules.md "Phones and tablets": the phone's own message box, which scrolls
+        juce::NativeMessageBox::showAsync (juce::MessageBoxOptions::makeOptionsOk (juce::MessageBoxIconType::InfoIcon, "Sublyte", about),
+                                           nullptr);
+       #else
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Sublyte", about);
+       #endif
     };
     setHelp (infoButton, "About Sublyte, and the musicians whose recordings it plays.");
     addAndMakeVisible (infoButton);
@@ -791,7 +905,7 @@ SublyteEditor::SublyteEditor (SublyteProcessor& p)
     {
         cards[i].index = i;
         cards[i].onClick = [this] (int idx) { showChordMenu (idx); };
-        setHelp (cards[i], "Click a chord to swap it for another one in this key.");
+        setHelp (cards[i], juce::String (touch::screenIsTouch() ? "Tap" : "Click") + " a chord to swap it for another one in this key.");
         addAndMakeVisible (cards[i]);
     }
 
@@ -849,7 +963,7 @@ SublyteEditor::SublyteEditor (SublyteProcessor& p)
     fineTune.onClose = [this] { fineTune.setVisible (false); };
     addChildComponent (fineTune);
     instrumentPanel.onClose = [this] { showInstruments (false); };
-    instrumentPanel.onMessage = [this] (const juce::String& text) { help.setText (text, juce::dontSendNotification); };
+    instrumentPanel.onMessage = [this] (const juce::String& text) { showHelp (text, true); };
     addChildComponent (instrumentPanel);
 
     struct K { juce::Slider* s; juce::Label* l; const juce::String* id; const char* name; const char* help; };
@@ -885,16 +999,44 @@ SublyteEditor::SublyteEditor (SublyteProcessor& p)
     sizeAttachment = std::make_unique<SliderAttachment> (p.apvts, ids::spaceSize, sizeKnob);
     volumeAttachment = std::make_unique<SliderAttachment> (p.apvts, ids::volume, volumeKnob);
 
-    styleLabel (help, defaultHelp, theme::dim);
+    styleLabel (help, defaultHelp(), theme::dim);
     help.setFont (theme::font (15.0f));
     addAndMakeVisible (help);
 
+    // rules.md "Phones and tablets": the pages' names, at the top of the phone layout
+    const char* pageName[numPages] = { "Loop", "Layers", "Mix" };
+    const char* pageHelp[numPages] = { "The loop: the moods, the chords, Roll and Back. Swipe sideways for the other pages.",
+                                       "The four layers: their sounds, volumes and quick knobs.",
+                                       "Brightness, softness, motion and density for every layer, and the space and volume." };
+    for (int i = 0; i < numPages; ++i)
+    {
+        pageButtons[i].setButtonText (pageName[i]);
+        pageButtons[i].onClick = [this, i] { showPage (i); };
+        setHelp (pageButtons[i], pageHelp[i]);
+        addChildComponent (pageButtons[i]);
+    }
+
     addMouseListener (this, true);
 
+   #if JUCE_IOS || JUCE_ANDROID
+    // the screen decides the size, held sideways; never set size limits, which
+    // cut a phone's screen off (the iOS plugin: the host app may resize it)
+    setResizable (true, false);
+    int w = 1000, h = 640;
+    if (auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+    {
+        const auto r = display->userBounds;
+        w = juce::roundToInt (std::max (r.getWidth(), r.getHeight()));
+        h = juce::roundToInt (std::min (r.getWidth(), r.getHeight()));
+    }
+    setSize (w, h);
+   #else
     setResizable (true, true);
     setResizeLimits (860, 550, 1600, 1024);
     if (auto* c = getConstrainer()) c->setFixedAspectRatio (1000.0 / 640.0);
     setSize (1000, 640);
+   #endif
+    if (touch::screenIsTouch()) showHelp (defaultHelp(), true);
     timerCallback();
     startTimerHz (30);
 }
@@ -961,7 +1103,9 @@ void SublyteEditor::showChordMenu (int index)
     sub::Chord saved[64];
     std::copy (choices, choices + n, saved);
     std::vector<sub::Chord> options (saved, saved + n);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&cards[index]),
+    auto shown = juce::PopupMenu::Options().withTargetComponent (&cards[index]);
+    if (phone) shown = shown.withStandardItemHeight (juce::roundToInt (34.0f * pk));
+    menu.showMenuAsync (shown,
                         [this, index, options] (int result)
                         {
                             if (result > 0 && result <= (int) options.size())
@@ -978,14 +1122,15 @@ void SublyteEditor::mouseEnter (const juce::MouseEvent& e)
             auto text = c->getProperties()["help"].toString();
             if (const auto assigned = proc.midiAssignment (learnTargetOf (c)); assigned.isNotEmpty())
                 text << "  MIDI: " << assigned << ".";
-            help.setText (text, juce::dontSendNotification);
+            showHelp (text, true);
             return;
         }
 }
 
 void SublyteEditor::mouseExit (const juce::MouseEvent&)
 {
-    if (proc.learningTarget().isEmpty()) help.setText (defaultHelp, juce::dontSendNotification);
+    // on a touch screen the touched control's help stays a few seconds (timerCallback)
+    if (! touch::screenIsTouch() && proc.learningTarget().isEmpty()) help.setText (defaultHelp(), juce::dontSendNotification);
 }
 
 // ---------------------------------------------------------------------------
@@ -1003,6 +1148,23 @@ void SublyteEditor::mouseDown (const juce::MouseEvent& e)
         }
 }
 
+void SublyteEditor::mouseUp (const juce::MouseEvent& e)
+{
+    // rules.md "Phones and tablets": a sideways swipe changes the page, except on
+    // a knob or a slider, which it turns
+    if (! phone || fineTune.isVisible() || instrumentsOpen || e.eventComponent == nullptr) return;
+    for (auto* c = e.eventComponent; c != nullptr && c != this; c = c->getParentComponent())
+        if (dynamic_cast<juce::Slider*> (c) != nullptr) return;
+    const int dx = e.getDistanceFromDragStartX(), dy = e.getDistanceFromDragStartY();
+    if (std::abs (dx) < juce::roundToInt (48.0f * pk) || std::abs (dx) < 2 * std::abs (dy)) return;
+    showPage (juce::jlimit (0, numPages - 1, page + (dx < 0 ? 1 : -1)));
+}
+
+void SublyteEditor::showLearnMenuFor (juce::Component& control)
+{
+    if (const auto target = learnTargetOf (&control); target.isNotEmpty()) showLearnMenu (control, target);
+}
+
 juce::String SublyteEditor::targetName (const juce::String& target) const
 {
     if (target.startsWith ("mood:"))
@@ -1014,6 +1176,7 @@ juce::String SublyteEditor::targetName (const juce::String& target) const
 void SublyteEditor::showLearnMenu (juce::Component& control, const juce::String& target)
 {
     if (! proc.isLearnable (target)) return;
+    lastLearnMenu = target;
     const auto assigned = proc.midiAssignment (target);
     const bool learning = proc.learningTarget() == target;
     juce::PopupMenu menu;
@@ -1021,7 +1184,9 @@ void SublyteEditor::showLearnMenu (juce::Component& control, const juce::String&
     menu.addItem (1, learning ? "Stop learning" : (assigned.isNotEmpty() ? "Learn another MIDI control" : "Learn MIDI"));
     if (assigned.isNotEmpty()) menu.addItem (2, "Forget " + assigned);
     juce::Component::SafePointer<juce::Component> safeControl (&control);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&control),
+    auto options = juce::PopupMenu::Options().withTargetComponent (&control);
+    if (phone) options = options.withStandardItemHeight (juce::roundToInt (34.0f * pk));
+    menu.showMenuAsync (options,
                         [this, target, learning, safeControl] (int result)
                         {
                             if (result == 1 && learning)
@@ -1035,7 +1200,7 @@ void SublyteEditor::showLearnMenu (juce::Component& control, const juce::String&
                             else if (result == 2)
                             {
                                 proc.forgetMidi (target);
-                                help.setText ("Forgotten: " + targetName (target) + " has no MIDI control now.", juce::dontSendNotification);
+                                showHelp ("Forgotten: " + targetName (target) + " has no MIDI control now.", true);
                             }
                             timerCallback();
                         });
@@ -1071,14 +1236,15 @@ void SublyteEditor::showLearningHelp()
                           && dynamic_cast<juce::AudioParameterBool*> (proc.apvts.getParameter (target)) == nullptr;
         help.setText ("Learning MIDI for " + targetName (target) + ": "
                           + (knob ? "move a knob or fader on your controller." : "press a pad or button on your controller.")
-                          + " Right-click it again to stop.",
+                          + (touch::screenIsTouch() ? " Press and hold it again to stop." : " Right-click it again to stop."),
                       juce::dontSendNotification);
     }
     else if (lastLearning.isNotEmpty())
     {
         const auto assigned = proc.midiAssignment (lastLearning);
-        help.setText (assigned.isNotEmpty() ? targetName (lastLearning) + " now follows " + assigned + "." : juce::String (defaultHelp),
-                      juce::dontSendNotification);
+        showHelp (assigned.isNotEmpty() ? targetName (lastLearning) + " now follows " + assigned + "."
+                                        : (phone ? phoneNotes : defaultHelp()),
+                  true);
     }
 }
 
@@ -1121,6 +1287,26 @@ void SublyteEditor::timerCallback()
         if (const int n = (loop.key + pc) % 12; sub::inScale (loop, n)) scaleNames.add (sub::noteName (loop, n));
     scaleNotes.setText ("Notes in " + juce::String (sub::keyName (loop)) + ":   " + scaleNames.joinIntoString ("   "),
                         juce::dontSendNotification);
+
+    // rules.md "Phones and tablets": the help line rests on the notes of the
+    // scale; a touched control's help stays a few seconds; the pages slide
+    const bool helpExpired = helpHold > 0 && --helpHold == 0;
+    if (phone)
+    {
+        phoneNotes = scaleNotes.getText();
+        if (helpHold == 0 && proc.learningTarget().isEmpty() && help.getText() != phoneNotes)
+            help.setText (phoneNotes, juce::dontSendNotification);
+        if (pageShown != (float) page)
+        {
+            pageShown += ((float) page - pageShown) * 0.4f;   // eased, so it slows as it arrives
+            if (std::abs (pageShown - (float) page) < 0.01f) pageShown = (float) page;
+            placePages();
+        }
+    }
+    else if (helpExpired && proc.learningTarget().isEmpty())
+    {
+        help.setText (defaultHelp(), juce::dontSendNotification);
+    }
     chordLock.setToggleState (proc.isLocked (SublyteProcessor::chordsLock), juce::dontSendNotification);
     for (int l = 0; l < sub::numLayers; ++l)
         layerCards[l]->lock.setToggleState (proc.isLocked (l), juce::dontSendNotification);
@@ -1189,7 +1375,7 @@ void SublyteEditor::paint (juce::Graphics& g)
     g.fillAll();
 
     // a soft moon glow behind the loop
-    const auto glowCentre = cardArea.toFloat().getCentre();
+    const auto glowCentre = cardArea.translated (pageShift (loopPage), 0).toFloat().getCentre();
     g.setGradientFill (juce::ColourGradient (theme::glow.withAlpha (0.10f), glowCentre.x, glowCentre.y,
                                              theme::glow.withAlpha (0.0f), glowCentre.x + b.getWidth() * 0.45f, glowCentre.y, true));
     g.fillRect (b);
@@ -1204,25 +1390,196 @@ void SublyteEditor::paint (juce::Graphics& g)
         g.fillEllipse (x, y, s, s);
     }
 
+    if (phone) return;   // no room for the title on a phone's header
     g.setColour (theme::text);
     g.setFont (theme::font (30.0f * scale).withExtraKerningFactor (0.12f));
-    g.drawText ("sublyte", juce::Rectangle<float> (22.0f * scale, 14.0f * scale, 200.0f * scale, 44.0f * scale),
+    g.drawText ("sublyte", juce::Rectangle<float> ((float) contentArea.getX() + 22.0f * scale, (float) contentArea.getY() + 14.0f * scale,
+                                                   200.0f * scale, 44.0f * scale),
                 juce::Justification::centredLeft);
 }
 
 void SublyteEditor::layoutCards (juce::Rectangle<int> area)
 {
+    area = area.translated (pageShift (loopPage), 0);
     const int n = juce::jmax (1, proc.currentLoop().numChords);
     const int w = juce::jmin (180, area.getWidth() / n);
     auto row = area.withSizeKeepingCentre (w * n, area.getHeight());
     for (int i = 0; i < n; ++i) cards[i].setBounds (row.removeFromLeft (w));
 }
 
+void SublyteEditor::showHelp (const juce::String& text, bool hold)
+{
+    help.setText (text, juce::dontSendNotification);
+    // a touch screen has no hovering: what a touch showed stays a few seconds
+    if (hold && touch::screenIsTouch()) helpHold = 30 * 4;
+}
+
+// ---------------------------------------------------------------------------
+// rules.md "Phones and tablets": the phone layout's pages
+
+int SublyteEditor::pageShift (int forPage) const
+{
+    return phone ? juce::roundToInt (((float) forPage - pageShown) * (float) getWidth()) : 0;
+}
+
+void SublyteEditor::showPage (int newPage, bool slide)
+{
+    page = juce::jlimit (0, numPages - 1, newPage);
+    if (! slide) pageShown = (float) page;
+    // the page names close Fine-tune and Instruments, which cover the page
+    fineTune.setVisible (false);
+    if (instrumentsOpen) showInstruments (false, slide);
+    for (int i = 0; i < numPages; ++i) pageButtons[i].setToggleState (i == page, juce::dontSendNotification);
+    placePages();
+}
+
+void SublyteEditor::placePages()
+{
+    if (! phone) return;
+    for (auto& p : placed) p.c->setBounds (p.home.translated (pageShift (p.page), 0));
+    layoutCards (cardArea);
+    repaint();
+}
+
 void SublyteEditor::resized()
 {
-    scale = (float) getHeight() / 640.0f;
+    if (getWidth() <= 0 || getHeight() <= 0) return;
+    // The desktop window, fitted inside, wherever it fits at its smallest size
+    // (860 by 550) or bigger; the phone layout everywhere else.
+    scale = juce::jmin ((float) getWidth() / 1000.0f, (float) getHeight() / 640.0f);
+    phone = scale < 0.855f;
+    for (auto& b : pageButtons) b.setVisible (phone);
+    scaleNotes.setVisible (! phone);
+    scaleLabel.setVisible (! phone);
+    for (auto& card : layerCards) card->setPhone (phone, pk);
+    if (phone)
+    {
+        layoutPhone();
+    }
+    else
+    {
+        placed.clear();
+        if (helpHold == 0 && proc.learningTarget().isEmpty()) help.setText (defaultHelp(), juce::dontSendNotification);
+        layoutDesktop();
+    }
+}
+
+void SublyteEditor::layoutPhone()
+{
+    pk = juce::jlimit (0.85f, 1.3f, (float) getHeight() / 390.0f);
+    auto p = [this] (float v) { return juce::roundToInt (v * pk); };
+    placed.clear();
+    auto put = [this] (juce::Component& c, juce::Rectangle<int> r, int onPage) { placed.push_back ({ &c, r, onPage }); };
+    auto area = getLocalBounds().reduced (p (8));
+
+    // the header, on every page: play and tempo | the pages | key, Instruments, About
+    auto header = area.removeFromTop (p (46));
+    const int buttonH = p (40);
+    auto transport = header.removeFromLeft (header.getHeight() + p (6) + p (150));
+    dawLabel.setBounds (transport);
+    playButton.setBounds (transport.removeFromLeft (header.getHeight()));
+    transport.removeFromLeft (p (6));
+    tempo.setBounds (transport.withSizeKeepingCentre (transport.getWidth(), p (32)));
+    infoButton.setBounds (header.removeFromRight (p (40)).withSizeKeepingCentre (p (40), buttonH));
+    header.removeFromRight (p (6));
+    instrumentsButton.setBounds (header.removeFromRight (p (112)).withSizeKeepingCentre (p (112), buttonH));
+    header.removeFromRight (p (8));
+    keyBox.setBounds (header.removeFromRight (p (80)).withSizeKeepingCentre (p (80), buttonH));
+    header.removeFromRight (p (8));
+    header = header.withTrimmedLeft (p (8));
+    const int tabW = juce::jmin (p (82), header.getWidth() / numPages);
+    auto tabs = header.withSizeKeepingCentre (tabW * numPages, buttonH);
+    for (auto& b : pageButtons) b.setBounds (tabs.removeFromLeft (tabW).reduced (p (2), 0));
+    for (int i = 0; i < numPages; ++i) pageButtons[i].setToggleState (i == page, juce::dontSendNotification);
+
+    // the help line, on every page: the notes of the scale, or what a touch asked about
+    help.setBounds (area.removeFromBottom (p (24)));
+    help.setFont (theme::font (14.0f * pk));
+    area.removeFromBottom (p (4));
+    area.removeFromTop (p (6));
+    pageArea = area;
+
+    // Loop: the moods, the chords, then [lock] (Roll) [Back], then - count + | bars | variation
+    {
+        auto a = area;
+        auto moodRow = a.removeFromTop (p (40));
+        const int moodW = moodRow.getWidth() / sub::numMoods;
+        auto moods = moodRow.withSizeKeepingCentre (moodW * sub::numMoods, moodRow.getHeight());
+        for (auto& m : moodButtons) put (m, moods.removeFromLeft (moodW).reduced (p (2), 0), loopPage);
+        a.removeFromTop (p (6));
+        auto rowB = a.removeFromBottom (p (42));
+        a.removeFromBottom (p (4));
+        auto rowA = a.removeFromBottom (p (48));
+        a.removeFromBottom (p (6));
+        cardArea = a;
+
+        auto centre = rowA.withSizeKeepingCentre (p (42 + 10 + 180 + 10 + 84), rowA.getHeight());
+        put (chordLock, centre.removeFromLeft (p (42)).withSizeKeepingCentre (p (42), p (42)), loopPage);
+        centre.removeFromLeft (p (10));
+        put (dice, centre.removeFromLeft (p (180)), loopPage);
+        centre.removeFromLeft (p (10));
+        put (backButton, centre.withSizeKeepingCentre (p (84), p (42)), loopPage);
+
+        put (fewer, rowB.removeFromLeft (p (42)), loopPage);
+        put (countLabel, rowB.removeFromLeft (p (84)), loopPage);
+        put (more, rowB.removeFromLeft (p (42)), loopPage);
+        rowB.removeFromLeft (p (12));
+        put (barsLabel, rowB.removeFromLeft (p (70)), loopPage);
+        rowB.removeFromLeft (p (4));
+        for (auto& b : barButtons) put (b, rowB.removeFromLeft (p (46)).reduced (p (2), 0), loopPage);
+        rowB.removeFromLeft (p (12));
+        put (variationLabel, rowB.removeFromLeft (p (76)), loopPage);
+        put (variation, rowB, loopPage);
+    }
+
+    // Layers: the four cards side by side
+    {
+        const int lw = area.getWidth() / sub::numLayers;
+        for (int l = 0; l < sub::numLayers; ++l)
+        {
+            layerCards[l]->setPhone (true, pk);
+            put (*layerCards[l], area.withX (area.getX() + l * lw).withWidth (lw), layersPage);
+        }
+    }
+
+    // Mix: the mood knobs, then space, size and volume, each with its name
+    {
+        const auto a = area.reduced (p (8), 0);
+        const int cells = numMoodKnobs + 3;
+        const int cellW = a.getWidth() / cells;
+        const int knob = juce::jmin (cellW - p (14), a.getHeight() - p (60), p (110));
+        const int y = a.getY() + (a.getHeight() - knob - p (24)) / 2;
+        int x = a.getX() + (a.getWidth() - cellW * cells) / 2;
+        auto cell = [&] (juce::Slider& k, juce::Label& label)
+        {
+            put (k, { x + (cellW - knob) / 2, y, knob, knob }, mixPage);
+            put (label, { x, y + knob + p (4), cellW, p (20) }, mixPage);
+            x += cellW;
+        };
+        for (int i = 0; i < numMoodKnobs; ++i) cell (moodKnobs[i], moodKnobLabels[i]);
+        cell (spaceKnob, spaceLabel);
+        cell (sizeKnob, sizeLabel);
+        cell (volumeKnob, volumeLabel);
+    }
+
+    // Fine-tune and Instruments cover the page, under the header
+    fineTune.setPhone (true, pk);
+    fineTune.setBounds (pageArea);
+    instrumentPanel.setScale (juce::jlimit (1.0f, 1.5f, (float) pageArea.getWidth() / 500.0f), std::max (32, p (36)));
+    instrumentsArea = pageArea;
+    placeInstrumentPanel();
+    placePages();
+}
+
+void SublyteEditor::layoutDesktop()
+{
+    // the window's design, 1000 by 640, fitted and centred (a tablet's screen
+    // is not that shape; the desktop window always is)
+    contentArea = juce::Rectangle<int> (juce::roundToInt (1000.0f * scale), juce::roundToInt (640.0f * scale))
+                      .withCentre (getLocalBounds().getCentre());
     auto s = [this] (float v) { return juce::roundToInt (v * scale); };
-    auto area = getLocalBounds().reduced (s (20), s (14));
+    auto area = contentArea.reduced (s (20), s (14));
+    help.setFont (theme::font (15.0f));
 
     // header: title (painted) | key + scale | transport | info
     auto header = area.removeFromTop (s (44));
@@ -1285,13 +1642,14 @@ void SublyteEditor::resized()
     const int lw = layers.getWidth() / sub::numLayers;
     for (int l = 0; l < sub::numLayers; ++l)
         layerCards[l]->setBounds (layers.withX (layers.getX() + l * lw).withWidth (lw));
+    fineTune.setPhone (false, 1.0f);
     fineTune.setBounds (layers);
 
     // the instrument panel: over the right side, from the moods down to the
     // footer, so the help line stays in view
     instrumentPanel.setScale (scale);
-    const int panelW = juce::jmin (instrumentPanel.preferredWidth(), getWidth() - s (40));
-    instrumentsArea = juce::Rectangle<int> (getWidth() - s (12) - panelW, panelTop, panelW, footer.getY() - panelTop);
+    const int panelW = juce::jmin (instrumentPanel.preferredWidth(), contentArea.getWidth() - s (40));
+    instrumentsArea = juce::Rectangle<int> (contentArea.getRight() - s (12) - panelW, panelTop, panelW, footer.getY() - panelTop);
     placeInstrumentPanel();
 
     footer.removeFromTop (s (6));

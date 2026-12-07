@@ -68,19 +68,24 @@ public:
     // instruments that are on, Blank Synth, and the sound playing now.
     void refreshSoundMenu();
     std::vector<int> soundMenuPresets() const { return menuPresets; }   // what the menu lists (tests)
+    // rules.md "Phones and tablets": a narrow card, everything stacked, sized for fingers
+    void setPhone (bool phone, float pointScale);
 
     Learnable<juce::ToggleButton> onSwitch;
     Learnable<LockButton> lock;
-    juce::ComboBox sound, speed;
+    Learnable<juce::ComboBox> sound, speed;
     Learnable<juce::Slider> level;
     Learnable<juce::Slider> blend, tone;   // quick knobs: the same settings as on the fine-tune page
-    juce::TextButton fineTune { "Fine-tune" };
+    Learnable<juce::TextButton> fineTune { "Fine-tune" };
 
 private:
     SublyteProcessor& proc;
     int layer;
     float glow = 0.0f;
     float k = 1.0f;   // the card's size relative to its design size (232 px tall)
+    bool phone = false;
+    float pk = 1.0f;  // phone: the size of a point
+    juce::Rectangle<float> nameArea;
     juce::Label levelLabel, blendLabel, toneLabel;
     std::unique_ptr<ButtonAttachment> onAttachment;
     // the sound menu leaves out instruments that are off, so its items are not
@@ -103,7 +108,8 @@ public:
     std::function<void()> onClose;
     std::function<void (const juce::String&)> onMessage;   // for the help line: why a switch stayed on
     void refresh();   // the switches and the lights follow the processor
-    void setScale (float s);
+    // minRowHeight: on a phone, rows (and their switches) at least this tall, for fingers
+    void setScale (float s, int minRowHeight = 0);
     int preferredWidth() const { return juce::roundToInt (500.0f * k); }
 
     void paint (juce::Graphics&) override;
@@ -119,15 +125,17 @@ public:
         void mouseEnter (const juce::MouseEvent&) override { repaint(); }
         void mouseExit (const juce::MouseEvent&) override { repaint(); }
         const int instrument;
-        juce::ToggleButton toggle;
+        Learnable<juce::ToggleButton> toggle;   // on a touch screen, a drag (scrolling the list) does not flip it
         bool canPlay[sub::numLayers] {}, playing[sub::numLayers] {}, layerOn[sub::numLayers] {};
         float k = 1.0f;
+        int minRowHeight = 0;
     };
     Row* rowFor (int instrument);   // tests: click its switch
 
 private:
     SublyteProcessor& proc;
     float k = 1.0f;
+    int minRowHeight = 0;
     juce::TextButton done { "Done" };
     juce::Viewport viewport;
     juce::Component list;
@@ -146,6 +154,8 @@ public:
     void showLayer (int layer);
     int shownLayer() const { return layer; }
     std::function<void()> onClose;
+    // rules.md "Phones and tablets": the knobs in two rows, sized for fingers
+    void setPhone (bool phone, float pointScale);
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -158,11 +168,13 @@ private:
     SublyteProcessor& proc;
     int layer = 0;
     juce::Label labels[numKnobs], octaveLabel;
-    juce::TextButton reset { "Back to the preset" }, done { "Done" };
+    Learnable<juce::TextButton> reset { "Back to the preset" }, done { "Done" };
+    bool phone = false;
+    float pk = 1.0f;
     std::unique_ptr<SliderAttachment> attachments[numKnobs], octaveAttachment;
 };
 
-class SublyteEditor : public juce::AudioProcessorEditor, private juce::Timer
+class SublyteEditor : public juce::AudioProcessorEditor, public LearnMenuHost, private juce::Timer
 {
 public:
     explicit SublyteEditor (SublyteProcessor&);
@@ -174,11 +186,23 @@ public:
     void mouseEnter (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;   // a right-click anywhere: the MIDI menu
+    void mouseUp (const juce::MouseEvent&) override;     // phones: a sideways swipe changes the page
+    void showLearnMenuFor (juce::Component& control) override;   // a long press on a touch screen
+
+    // rules.md "Phones and tablets": where the desktop window does not fit, three
+    // pages of controls sized for fingers, under a header and over a help line
+    enum Page { loopPage, layersPage, mixPage, numPages };
+    bool phoneLayout() const { return phone; }
+    void showPage (int page, bool slide = true);
+    int shownPage() const { return page; }
+    juce::Rectangle<int> phonePageArea() const { return pageArea; }   // under the header, over the help line
+    juce::String lastLearnMenuForTests() const { return lastLearnMenu; }
 
     // for the test host's snapshots
     void openFineTune (int layer);
     void refresh() { timerCallback(); }
     void closeFineTune() { fineTune.setVisible (false); }
+    bool fineTuneShown() const { return fineTune.isVisible(); }
     void learnMidi (const juce::String& target);   // what "Learn MIDI" in a control's right-click menu does
     // the instrument panel: slides in and out; at once for the snapshots and tests
     void showInstruments (bool show, bool slide = true);
@@ -207,12 +231,12 @@ private:
     float scale = 1.0f;
 
     // header
-    juce::ComboBox keyBox;
+    Learnable<juce::ComboBox> keyBox;
     juce::Label scaleLabel, dawLabel;
     Learnable<PlayButton> playButton;
     Learnable<juce::Slider> tempo;
-    juce::TextButton infoButton { "i" };
-    juce::TextButton instrumentsButton { "Instruments" };
+    Learnable<juce::TextButton> infoButton { "i" };
+    Learnable<juce::TextButton> instrumentsButton { "Instruments" };
 
     // moods: a row of their own, under the header
     Learnable<juce::TextButton> moodButtons[sub::numMoods];
@@ -254,6 +278,24 @@ private:
 
     int lastChordCount = -1;
     bool lastHostTransport = false;
+    juce::String lastLearnMenu;
+
+    // the phone layout (rules.md "Phones and tablets")
+    bool phone = false;
+    float pk = 1.0f;                    // the size of a point on the phone layout
+    int page = loopPage;
+    float pageShown = 0.0f;             // slides towards page
+    Learnable<juce::TextButton> pageButtons[numPages];
+    juce::Rectangle<int> pageArea, contentArea;
+    struct Placed { juce::Component* c; juce::Rectangle<int> home; int page; };
+    std::vector<Placed> placed;         // each control on a page, where it sits when its page is shown
+    int helpHold = 0;                   // timer ticks a touched control's help stays on the help line
+    juce::String phoneNotes;            // the help line's resting text: the notes of the scale
+    void layoutDesktop();
+    void layoutPhone();
+    void placePages();
+    int pageShift (int forPage) const;
+    void showHelp (const juce::String& text, bool hold);   // hold: keep it a few seconds (phones)
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SublyteEditor)
 };

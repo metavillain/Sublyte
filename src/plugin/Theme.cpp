@@ -178,6 +178,14 @@ void SublyteLookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label&
 
 juce::Font SublyteLookAndFeel::getPopupMenuFont() { return theme::font (15.0f); }
 
+juce::PopupMenu::Options SublyteLookAndFeel::getOptionsForComboBoxPopupMenu (juce::ComboBox& box, juce::Label& label)
+{
+    // rules.md "Phones and tablets": a long list spreads into columns on a short
+    // touch screen, where a scrolling menu is hard to use
+    auto options = LookAndFeel_V4::getOptionsForComboBoxPopupMenu (box, label);
+    return touch::screenIsTouch() ? options.withMaximumNumColumns (3) : options;
+}
+
 void SublyteLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int w, int h)
 {
     g.fillAll (theme::panel);
