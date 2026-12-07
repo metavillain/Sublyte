@@ -47,8 +47,10 @@ in `design.md` and `rules.md`.
 
 ## Open framework work
 
-- [ ] **Download page and release packaging** (rules.md § Sharing): a tag
-  publishes zips, as in BitBuddy. Until then CI artifacts are the download.
+- [x] **Download page and release packaging** (rules.md § Sharing): a `v*` tag
+  builds the Windows and macOS zips (app, plugins, installer, READ ME FIRST,
+  licence, credits, source) and publishes the GitHub Release page, linked from
+  the README. 0.1.0 released 2026-12-06.
 - [ ] **Mac code signing / notarisation**: unsigned builds need a right-click
   "Open" the first time.
 

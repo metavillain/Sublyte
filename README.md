@@ -7,8 +7,8 @@ along with on guitar, piano or anything else. Pick a mood, roll the dice, press
 play: the loop repeats for as long as you jam, gently changing on each pass so
 it never feels stuck.
 
-> **Early days.** It builds, plays and passes its tests. The moods, sounds and
-> controls are first drafts, waiting for the owner's ears.
+> **Early days (0.1).** It plays and passes its tests on Windows and Mac. The
+> moods, sounds and controls are first drafts.
 
 ![Sublyte](docs/screenshot.png)
 
@@ -31,11 +31,19 @@ it never feels stuck.
   over the loop.
 - Windows (VST3 + app) and Mac (AU + VST3 + app).
 
-## Download
+## ⬇️ Download
 
-Not released yet. Builds from every change are on the
-[Actions page](https://github.com/metavillain/Sublyte/actions/workflows/build.yml)
-(open the latest green run, scroll to *Artifacts*).
+**[Get the latest version](https://github.com/metavillain/Sublyte/releases/latest)**: pick the
+**Windows** or **macOS** zip, unzip it, and open *READ ME FIRST.txt*. No other software needed.
+
+| Platform | What you get |
+|---|---|
+| **Windows** 10 / 11 (64-bit) | app + VST3 plugin |
+| **Mac** (Apple Silicon + Intel, macOS 10.13+) | app + Audio Unit + VST3 |
+
+Not from a big company, so Windows and macOS warn the first time:
+**Windows:** *More info → Run anyway*. **Mac:** *System Settings → Privacy &
+Security → Open Anyway* (macOS 14 and older: right-click → *Open*).
 
 ## Building it yourself
 
@@ -56,7 +64,8 @@ snapshots.
 ## Credits
 
 **Recordings:** [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE)
-by **Versilian Studios** (Sam Gossner), released into the public domain (CC0).
+by **Versilian Studios**, recorded by Sam Gossner and Simon Dalzell, sample
+cutting by Elan Hickler (Soundemote); released into the public domain (CC0).
 Thank you. Sublyte uses trimmed, looped and compressed excerpts; the original
 recordings are at that link, and `tools/fetch-samples.ps1` lists exactly which
 ones.

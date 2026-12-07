@@ -1,0 +1,22 @@
+Sublyte {{VERSION}}
+==============
+
+Sublyte is free software: GNU Affero General Public License v3 (see LICENSE).
+The complete source code is in the Source folder, and at
+https://github.com/metavillain/Sublyte
+
+Recordings
+----------
+The string section, solo violin, harp and upright piano are from VSCO 2
+Community Edition by Versilian Studios, recorded by Sam Gossner and Simon
+Dalzell, sample cutting by Elan Hickler (Soundemote); dedicated to the public
+domain (CC0 1.0). Sublyte uses trimmed, looped and compressed excerpts.
+https://github.com/sgossner/VSCO-2-CE
+
+Software
+--------
+Built with JUCE (https://juce.com), used under the AGPLv3.
+Ogg Vorbis decoding: libvorbis (Xiph.Org Foundation, BSD-style licence), via JUCE.
+
+VST is a trademark of Steinberg Media Technologies GmbH.
+Audio Units, Logic Pro and GarageBand are trademarks of Apple Inc.

@@ -5,3 +5,4 @@ assets/samples/manifest.txt -text
 *.ogg binary
 *.png binary
 *.wav binary
+*.sh text eol=lf

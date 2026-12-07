@@ -59,6 +59,16 @@ and what is next. Then let the owner steer. Commit only when asked.
 4. **Tests create processors on the heap and never touch the user's
    settings.**
 
+## Releasing
+
+Bump `project(Sublyte VERSION ...)` in `CMakeLists.txt`, update
+`.github/RELEASE_NOTES.md` (it becomes the download page's text), merge to
+`main`, wait for CI to go green, then push a `vX.Y.Z` tag: CI builds the
+Windows and macOS zips (`bin/package.ps1`, `bin/package-mac.sh`) and publishes
+the Release page once both platforms pass. After a version bump, delete
+`build/Sublyte_artefacts/JuceLibraryCode/Sublyte_resources.rc` before a local
+build, or the Windows file version keeps the old number.
+
 ## Toolchain
 
 - `bin\toolchain.ps1` finds CMake and Visual Studio; every script dot-sources it.

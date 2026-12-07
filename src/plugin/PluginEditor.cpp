@@ -402,9 +402,9 @@ SublyteEditor::SublyteEditor (SublyteProcessor& p)
     {
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Sublyte",
             "A calm loop synth for jamming.\n\n"
-            "Recordings: VSCO 2 Community Edition by Versilian Studios (Sam Gossner); "
-            "upright piano by Simon Dalzell (Ivy Audio). Public domain (CC0). "
-            "versilian-studios.com/vsco-community\n\n"
+            "Recordings: VSCO 2 Community Edition by Versilian Studios, recorded by "
+            "Sam Gossner and Simon Dalzell, sample cutting by Elan Hickler (Soundemote). "
+            "Public domain (CC0). github.com/sgossner/VSCO-2-CE\n\n"
             "Built with JUCE. Licence: AGPLv3.\n\n" + SampleBank::report());
     };
     setHelp (infoButton, "About Sublyte, and the musicians whose recordings it plays.");
