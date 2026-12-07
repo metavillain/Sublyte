@@ -1,8 +1,14 @@
 cmake_minimum_required(VERSION 3.22)
 
-# macOS: one "universal" build for Apple Silicon + Intel Macs (ignored elsewhere)
-set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "macOS architectures")
-set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "Oldest supported macOS")
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    # iPhone / iPad (configure with -G Xcode -DCMAKE_SYSTEM_NAME=iOS): the app
+    # and the AUv3 plugin, nothing else. Android: tools/make-android-project.py.
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "14.0" CACHE STRING "Oldest supported iOS")
+else()
+    # macOS: one "universal" build for Apple Silicon + Intel Macs (ignored elsewhere)
+    set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "macOS architectures")
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "Oldest supported macOS")
+endif()
 
 project(Sublyte VERSION 0.3.0 LANGUAGES C CXX)
 
@@ -51,9 +57,12 @@ set(SUBLYTE_PLUGIN_SOURCES
     src/plugin/PluginEditor.cpp)
 
 # ---------------------------------------------------------------------------
-# The plugin: VST3 (most DAWs) + Standalone app, plus AU on Mac.
+# The plugin: VST3 (most DAWs) + Standalone app, plus AU on Mac, and AUv3 +
+# the app on iPhone / iPad (rules.md "Phones and tablets").
 # ---------------------------------------------------------------------------
-if(APPLE)
+if(IOS)
+    set(SUBLYTE_FORMATS AUv3 Standalone)
+elseif(APPLE)
     set(SUBLYTE_FORMATS VST3 Standalone AU)
 else()
     set(SUBLYTE_FORMATS VST3 Standalone)
@@ -83,7 +92,12 @@ juce_add_plugin(Sublyte
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
     ${SUBLYTE_ICON}
-    VST3_CATEGORIES Instrument Synth)
+    VST3_CATEGORIES Instrument Synth
+    # iPhone / iPad (ignored on desktop): held sideways, the whole screen
+    REQUIRES_FULL_SCREEN TRUE
+    STATUS_BAR_HIDDEN TRUE
+    IPHONE_SCREEN_ORIENTATIONS UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+    IPAD_SCREEN_ORIENTATIONS UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight)
 
 target_sources(Sublyte PRIVATE ${SUBLYTE_ENGINE_SOURCES} ${SUBLYTE_PLUGIN_SOURCES})
 target_compile_definitions(Sublyte PUBLIC ${SUBLYTE_JUCE_OPTIONS})
@@ -96,6 +110,11 @@ target_link_libraries(Sublyte
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
+
+# The tests and tools run on the computer, not on a phone.
+if(IOS)
+    return()
+endif()
 
 # ---------------------------------------------------------------------------
 # Test host (tests/TestHost.cpp): tests the engine directly, then loads the

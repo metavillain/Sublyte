@@ -12,3 +12,6 @@ Thumbs.db
 
 # Local Claude settings
 .claude/settings.local.json
+
+# The Android project: written by tools/make-android-project.py and the Projucer
+android/
