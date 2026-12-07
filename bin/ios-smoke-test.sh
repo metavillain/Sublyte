@@ -20,11 +20,28 @@ fi
 
 # the newest iOS runtime installed with this Xcode
 runtime="$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["platform"]=="iOS" and x["isAvailable"]]; print(r[-1]["identifier"])')"
+
+# A device of this kind (iPhone or iPad) that the runtime supports: an old model
+# in the full device list is refused ("Incompatible device"), so pick from the
+# runtime's own list, newest last.
+device_type() {
+    python3 - "$1" "$runtime" <<'PY'
+import json, subprocess, sys
+kind, runtime = sys.argv[1], sys.argv[2]
+runtimes = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "runtimes", "-j"]))["runtimes"]
+supported = next(r for r in runtimes if r["identifier"] == runtime).get("supportedDeviceTypes", [])
+types = [t["identifier"] for t in supported if t.get("productFamily") == kind]
+if not types:
+    sys.exit("no %s device type for %s" % (kind, runtime))
+print(types[-1])
+PY
+}
+
 mkdir -p dist
 failed=0
 
 for kind in iPhone iPad; do
-    devtype="$(xcrun simctl list devicetypes -j | python3 -c "import json,sys; t=[d['identifier'] for d in json.load(sys.stdin)['devicetypes'] if d['name'].startswith('$kind')]; print(t[-1])")"
+    devtype="$(device_type "$kind")"
     echo "== $kind simulator: $devtype / $runtime"
     udid="$(xcrun simctl create "sublyte-$kind" "$devtype" "$runtime")"
     xcrun simctl boot "$udid"

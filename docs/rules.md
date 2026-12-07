@@ -302,6 +302,9 @@ Decided by Claude within those answers, cheap to overrule:
   names close them.
 - **A long press (half a second) does what a right-click does**: the MIDI learn
   menu.
+- **A touch that moves presses nothing.** A button, a switch or a menu acts when
+  the finger lifts without having moved (a swipe or a scroll is not a press);
+  a knob or a slider follows the finger.
 - **The phone layout is used wherever the desktop window would not fit** at its
   smallest size (860 by 550): on phones, and in a small plugin window. A tablet,
   or a plugin window big enough, gets the desktop window, fitted to the screen.
@@ -351,6 +354,7 @@ The open questions that will replace them are in `design.md`.
 | Arpeggio speed | Slow / Flowing / Rippling = a note every 1, 1/2, 1/4 beat | design.md #13 |
 | Keyboard / MIDI notes | Play live over the loop with the Chords layer's sound; they do not change the chords. Sustain pedal holds them. No computer-keyboard playing | design.md #10 |
 | Company name in DAWs | "Sublyte" (plugin lists group by company) | ask with design.md #12 |
+| Google Play listing | Claude's draft wording, feature graphic and screenshots (`docs/play-store/listing.md`, `pictures/`) | the owner, before the first upload |
 
 ---
 
