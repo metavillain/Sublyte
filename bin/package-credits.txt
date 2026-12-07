@@ -10,8 +10,19 @@ Recordings
 The string section, solo violin, harp and upright piano are from VSCO 2
 Community Edition by Versilian Studios, recorded by Sam Gossner and Simon
 Dalzell, sample cutting by Elan Hickler (Soundemote); dedicated to the public
-domain (CC0 1.0). Sublyte uses trimmed, looped and compressed excerpts.
+domain (CC0 1.0). The viola and cello sections are from there too.
 https://github.com/sgossner/VSCO-2-CE
+
+The dan tranh and the bowed psaltery are from the Versilian Community Sample
+Library by Versilian Studios (CC0 1.0).
+https://github.com/sgossner/VCSL
+
+From the sfzinstruments collection, each dedicated to the public domain
+(CC0 1.0): the Karoryfer x bigcat cello, played by Kamila Borowiak; the
+Aliexpress erhu; Cithara Barbarica (the medieval lyre); the Hungarian zither.
+https://github.com/sfzinstruments
+
+Sublyte uses trimmed, looped and compressed excerpts of all of them.
 
 Software
 --------

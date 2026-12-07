@@ -30,6 +30,7 @@ public:
 private:
     void renderPad (float& l, float& r, float pitchRatio);
     float renderPluck (float pitchRatio);
+    float renderSympathetic (float in);
     float renderBell (float pitchRatio);
 
     float sr = 48000.0f;
@@ -60,6 +61,14 @@ private:
     int ksWrite = 0;
     float ksPeriod = 100.0f, ksPrev = 0.0f, ksLoopGain = 0.99f, ksDamp = 0.3f, dcX = 0.0f, dcY = 0.0f;
     Svf bodyLow, bodyHigh;
+
+    // synth: the sitar's sympathetic strings, tuned above the played note and
+    // set ringing by it
+    static constexpr int numSympathetic = 3;
+    static constexpr int sympSize = 2048;   // power of two
+    std::vector<float> symp;                // numSympathetic delay lines of sympSize
+    float sympPeriod[numSympathetic] {}, sympPrev[numSympathetic] {}, sympGain = 0.99f;
+    int sympWrite = 0;
 
     // synth: bell
     float bellCarrier = 0.0f, bellMod = 0.0f, bellIndex = 0.0f, bellIndexDecay = 0.9999f;

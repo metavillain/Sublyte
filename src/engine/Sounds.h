@@ -14,7 +14,8 @@ enum class SynthKind : uint8_t
     none,
     pad,     // detuned morphing oscillators, filter, breath noise
     pluck,   // plucked string (Karplus-Strong); with sawari, the biwa's buzzing bridge
-    bell     // two-operator FM
+    bell,    // two-operator FM
+    sitar    // the pluck with a broad buzzing bridge (jawari) and sympathetic strings
 };
 
 struct SoundPreset
@@ -66,9 +67,26 @@ struct SoundSettings
 
 SoundSettings resolve (int layer, int presetIndex, const Knobs& knobs);
 
+// rules.md "More strings and an instrument panel": an instrument is a finished
+// sound by name, on every layer whose list offers it (Harp is on the Chords and
+// on the Arpeggio). Blank Synth is not one: it is where a sound is built by hand.
+enum class InstrumentGroup : uint8_t { bowed, plucked, keys, synth };
+int numInstruments();
+const char* instrumentName (int instrument);
+InstrumentGroup instrumentGroup (int instrument);
+const char* groupName (InstrumentGroup);            // "Bowed strings"
+int instrumentOf (int layer, int presetIndex);      // -1: Blank Synth, or no such preset
+int presetOf (int layer, int instrument);           // -1: this layer does not offer it
+
+// Which instruments are on: bit i = instrument i.
+using InstrumentMask = uint64_t;
+constexpr InstrumentMask allInstruments = ~(InstrumentMask) 0;
+bool isOn (InstrumentMask on, int instrument);
+
 // rules.md "The dice roll the sounds too": the dice pick finished sounds only
-// (never Blank Synth) and never the sound already there. Deterministic for a
-// seed. Returns `current` if there is nothing else to pick.
+// (never Blank Synth), never the sound already there, and only instruments that
+// are on. Deterministic for a seed. Returns `current` if there is nothing else
+// to pick.
 bool diceCanPick (int layer, int presetIndex);
-int rollSound (int layer, int current, uint32_t seed);
+int rollSound (int layer, int current, uint32_t seed, InstrumentMask on = allInstruments);
 } // namespace sub

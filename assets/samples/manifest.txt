@@ -1,6 +1,10 @@
 # Sublyte sample set, written by tools/SampleBuilder.cpp. Do not edit by hand.
-# Recordings: VSCO 2 Community Edition, Versilian Studios (Sam Gossner); upright piano
-# by Simon Dalzell (Ivy Audio). CC0 1.0. https://github.com/sgossner/VSCO-2-CE
+# Recordings, all CC0 1.0 (public domain):
+#   VSCO 2 Community Edition, Versilian Studios (Sam Gossner); upright piano by Simon Dalzell
+#   (Ivy Audio). https://github.com/sgossner/VSCO-2-CE
+#   Versilian Community Sample Library (dan tranh, bowed psaltery). https://github.com/sgossner/VCSL
+#   sfzinstruments: the Aliexpress erhu; the Karoryfer x bigcat cello, played by Kamila Borowiak;
+#   Cithara Barbarica; the Hungarian zither. https://github.com/sfzinstruments
 # instrument	file	pitch	sampleRate	length	loopStart	loopEnd	source
 strings	strings_47.ogg	47.014	44100	113696	44100	113696	Strings/Cello Section/susvib/susvib_B1_v1_1.wav
 strings	strings_36.ogg	35.995	44100	113630	44100	113630	Strings/Cello Section/susvib/susvib_C1_v1_1.wav
@@ -63,3 +67,131 @@ piano	piano_81.ogg	81.111	44100	198450	0	0	Keys/Upright Piano/Player_dyn1_rr1_03
 piano	piano_85.ogg	85.346	44100	198450	0	0	Keys/Upright Piano/Player_dyn1_rr1_032.wav
 piano	piano_89.ogg	89.265	44100	198450	0	0	Keys/Upright Piano/Player_dyn1_rr1_034.wav
 piano	piano_93.ogg	93.499	44100	198450	0	0	Keys/Upright Piano/Player_dyn1_rr1_036.wav
+violas	violas_69.ogg	68.989	44100	114284	44100	114284	Strings/Viola Section/susvib/ViolaEns_susvib_A3_v1_1.wav
+violas	violas_59.ogg	59.018	44100	113730	44100	113730	Strings/Viola Section/susvib/ViolaEns_susvib_B2_v1_1.wav
+violas	violas_83.ogg	83.032	44100	114232	44100	114232	Strings/Viola Section/susvib/ViolaEns_susvib_B4_v1_1.wav
+violas	violas_48.ogg	48.007	44100	114644	44100	114644	Strings/Viola Section/susvib/ViolaEns_susvib_C2_v1_1.wav
+violas	violas_72.ogg	71.985	44100	114596	44100	114596	Strings/Viola Section/susvib/ViolaEns_susvib_C4_v1_1.wav
+violas	violas_50.ogg	49.982	44100	114634	44100	114634	Strings/Viola Section/susvib/ViolaEns_susvib_D2_v1_1.wav
+violas	violas_62.ogg	62.010	44100	113626	44100	113626	Strings/Viola Section/susvib/ViolaEns_susvib_D3_v1_1.wav
+violas	violas_86.ogg	86.032	44100	113818	44100	113818	Strings/Viola Section/susvib/ViolaEns_susvib_D5_v1_1.wav
+violas	violas_52.ogg	51.991	44100	114516	44100	114516	Strings/Viola Section/susvib/ViolaEns_susvib_E2_v1_1.wav
+violas	violas_76.ogg	76.003	44100	113674	44100	113674	Strings/Viola Section/susvib/ViolaEns_susvib_E4_v1_1.wav
+violas	violas_65.ogg	64.979	44100	113664	44100	113664	Strings/Viola Section/susvib/ViolaEns_susvib_F3_v1_1.wav
+violas	violas_55.ogg	55.013	44100	113750	44100	113750	Strings/Viola Section/susvib/ViolaEns_susvib_G2_v1_1.wav
+violas	violas_79.ogg	78.996	44100	113678	44100	113678	Strings/Viola Section/susvib/ViolaEns_susvib_G4_v1_1.wav
+cellos	cellos_57.ogg	56.988	44100	114644	44100	114644	Strings/Cello Section/susvib/susvib_A2_v1_1.wav
+cellos	cellos_47.ogg	47.014	44100	113696	44100	113696	Strings/Cello Section/susvib/susvib_B1_v1_1.wav
+cellos	cellos_71.ogg	70.993	44100	114640	44100	114640	Strings/Cello Section/susvib/susvib_B3_v1_1.wav
+cellos	cellos_36.ogg	35.995	44100	113630	44100	113630	Strings/Cello Section/susvib/susvib_C1_v1_1.wav
+cellos	cellos_60.ogg	59.997	44100	113574	44100	113574	Strings/Cello Section/susvib/susvib_C3_v1_1.wav
+cellos	cellos_50.ogg	50.025	44100	113632	44100	113632	Strings/Cello Section/susvib/susvib_D2_v1_1.wav
+cellos	cellos_74.ogg	74.005	44100	113592	44100	113592	Strings/Cello Section/susvib/susvib_D4_v1_1.wav
+cellos	cellos_40.ogg	39.968	44100	113726	44100	113726	Strings/Cello Section/susvib/susvib_E1_v1_1.wav
+cellos	cellos_64.ogg	63.968	44100	113606	44100	113606	Strings/Cello Section/susvib/susvib_E3_v1_1.wav
+cellos	cellos_53.ogg	53.015	44100	113716	44100	113716	Strings/Cello Section/susvib/susvib_F2_v1_1.wav
+cellos	cellos_77.ogg	76.949	44100	114606	44100	114606	Strings/Cello Section/susvib/susvib_F4_v1_1.wav
+cellos	cellos_43.ogg	42.974	44100	113990	44100	113990	Strings/Cello Section/susvib/susvib_G1_v1_1.wav
+cellos	cellos_67.ogg	67.014	44100	113574	44100	113574	Strings/Cello Section/susvib/susvib_G3_v1_1.wav
+cello	cello_45.ogg	45.011	44100	114632	44100	114632	cello/Samples/sus/A1_mf_d.wav
+cello	cello_57.ogg	57.022	44100	114468	44100	114468	cello/Samples/sus/A2_mf_d.wav
+cello	cello_69.ogg	69.016	44100	114634	44100	114634	cello/Samples/sus/A3_mf_d.wav
+cello	cello_81.ogg	81.022	44100	114506	44100	114506	cello/Samples/sus/A4_mf_d.wav
+cello	cello_36.ogg	36.057	44100	114652	44100	114652	cello/Samples/sus/C1_mf_d.wav
+cello	cello_48.ogg	47.969	44100	114418	44100	114418	cello/Samples/sus/C2_mf_d.wav
+cello	cello_60.ogg	59.977	44100	114660	44100	114660	cello/Samples/sus/C3_mf_d.wav
+cello	cello_72.ogg	72.005	44100	114600	44100	114600	cello/Samples/sus/C4_mf_d.wav
+cello	cello_84.ogg	84.062	44100	113594	44100	113594	cello/Samples/sus/C5_mf_d.wav
+cello	cello_39.ogg	38.983	44100	113954	44100	113954	cello/Samples/sus/Eb1_mf_d.wav
+cello	cello_51.ogg	51.032	44100	114330	44100	114330	cello/Samples/sus/Eb2_mf_d.wav
+cello	cello_63.ogg	63.018	44100	114018	44100	114018	cello/Samples/sus/Eb3_mf_d.wav
+cello	cello_75.ogg	75.039	44100	113698	44100	113698	cello/Samples/sus/Eb4_mf_d.wav
+cello	cello_42.ogg	41.948	44100	114452	44100	114452	cello/Samples/sus/Gb1_mf_d.wav
+cello	cello_54.ogg	54.025	44100	114626	44100	114626	cello/Samples/sus/Gb2_mf_d.wav
+cello	cello_66.ogg	65.996	44100	114656	44100	114656	cello/Samples/sus/Gb3_mf_d.wav
+cello	cello_78.ogg	78.066	44100	113712	44100	113712	cello/Samples/sus/Gb4_mf_d.wav
+erhu	erhu_69.ogg	69.118	44100	111487	44100	111487	erhu/Samples/sus/erhu_a5_sus_rr1.wav
+erhu	erhu_81.ogg	81.264	44100	107735	44100	107735	erhu/Samples/sus/erhu_a6_sus_rr1.wav
+erhu	erhu_68.ogg	68.013	44100	113616	44100	113616	erhu/Samples/sus/erhu_ab5_sus_rr1.wav
+erhu	erhu_80.ogg	80.012	44100	100136	44100	100136	erhu/Samples/sus/erhu_ab6_sus_rr1.wav
+erhu	erhu_71.ogg	71.032	44100	108227	44100	108227	erhu/Samples/sus/erhu_b5_sus_rr1.wav
+erhu	erhu_70.ogg	70.041	44100	101053	44100	101053	erhu/Samples/sus/erhu_bb5_sus_rr1.wav
+erhu	erhu_72.ogg	72.121	44100	110271	44100	110271	erhu/Samples/sus/erhu_c6_sus_rr1.wav
+erhu	erhu_62.ogg	61.847	44100	114660	44100	114660	erhu/Samples/sus/erhu_d5_sus_rr1.wav
+erhu	erhu_74.ogg	74.109	44100	109920	44100	109920	erhu/Samples/sus/erhu_d6_sus_rr1.wav
+erhu	erhu_73.ogg	72.935	44100	113596	44100	113596	erhu/Samples/sus/erhu_db6_sus_rr1.wav
+erhu	erhu_64.ogg	64.110	44100	114660	44100	114660	erhu/Samples/sus/erhu_e5_sus_rr1.wav
+erhu	erhu_76.ogg	75.976	44100	92446	44100	92446	erhu/Samples/sus/erhu_e6_sus_rr1.wav
+erhu	erhu_63.ogg	62.989	44100	113588	44100	113588	erhu/Samples/sus/erhu_eb5_sus_rr1.wav
+erhu	erhu_75.ogg	74.983	44100	82823	44100	82823	erhu/Samples/sus/erhu_eb6_sus_rr1.wav
+erhu	erhu_65.ogg	65.112	44100	114026	44100	114026	erhu/Samples/sus/erhu_f5_sus_rr1.wav
+erhu	erhu_77.ogg	77.137	44100	89956	44100	89956	erhu/Samples/sus/erhu_f6_sus_rr1.wav
+erhu	erhu_67.ogg	67.048	44100	113580	44100	113580	erhu/Samples/sus/erhu_g5_sus_rr1.wav
+erhu	erhu_79.ogg	79.091	44100	107724	44100	107724	erhu/Samples/sus/erhu_g6_sus_rr1.wav
+erhu	erhu_66.ogg	65.968	44100	113600	44100	113600	erhu/Samples/sus/erhu_gb5_sus_rr1.wav
+erhu	erhu_78.ogg	77.952	44100	113578	44100	113578	erhu/Samples/sus/erhu_gb6_sus_rr1.wav
+dantranh	dantranh_47.ogg	47.021	44100	176400	0	0	VCSL/Chordophones/Zithers/Dan Tranh/Normal/B1_mf_1.wav
+dantranh	dantranh_59.ogg	58.957	44100	176400	0	0	VCSL/Chordophones/Zithers/Dan Tranh/Normal/b2_mf_1.wav
+dantranh	dantranh_71.ogg	71.045	44100	176400	0	0	VCSL/Chordophones/Zithers/Dan Tranh/Normal/B3_mf_1.wav
+dantranh	dantranh_83.ogg	82.987	44100	96927	0	0	VCSL/Chordophones/Zithers/Dan Tranh/Normal/B4_mf_1.wav
+dantranh	dantranh_49.ogg	49.129	44100	176400	0	0	VCSL/Chordophones/Zithers/Dan Tranh/Normal/C#2_mf_1.wav
+dantranh	dantranh_61.ogg	61.374	44100	176400	0	0	VCSL/Chordophones/Zithers/Dan Tranh/Normal/C#3_mf_1.wav
+dantranh	dantranh_73.ogg	72.949	44100	176400	0	0	VCSL/Chordophones/Zithers/Dan Tranh/Normal/C#4_mf_1.wav
+dantranh	dantranh_51.ogg	51.053	44100	176400	0	0	VCSL/Chordophones/Zithers/Dan Tranh/Normal/D#2_mf_1.wav
+dantranh	dantranh_63.ogg	63.054	44100	176400	0	0	VCSL/Chordophones/Zithers/Dan Tranh/Normal/D#3_mf_1.wav
+dantranh	dantranh_75.ogg	75.049	44100	176400	0	0	VCSL/Chordophones/Zithers/Dan Tranh/Normal/D#4_mf_1.wav
+dantranh	dantranh_54.ogg	53.956	44100	176400	0	0	VCSL/Chordophones/Zithers/Dan Tranh/Normal/F#2_mf_1.wav
+dantranh	dantranh_66.ogg	65.888	44100	176400	0	0	VCSL/Chordophones/Zithers/Dan Tranh/Normal/F#3_mf_1.wav
+dantranh	dantranh_78.ogg	78.020	44100	176400	0	0	VCSL/Chordophones/Zithers/Dan Tranh/Normal/F#4_mf_1.wav
+dantranh	dantranh_56.ogg	56.060	44100	176400	0	0	VCSL/Chordophones/Zithers/Dan Tranh/Normal/G#2_mf_1.wav
+dantranh	dantranh_68.ogg	67.982	44100	176400	0	0	VCSL/Chordophones/Zithers/Dan Tranh/Normal/G#3_mf_1.wav
+dantranh	dantranh_80.ogg	80.030	44100	158975	0	0	VCSL/Chordophones/Zithers/Dan Tranh/Normal/G#4_mf_1.wav
+psaltery	psaltery_70.ogg	69.991	44100	114508	44100	114508	VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_A#3_Main_LongBow_rr2.wav
+psaltery	psaltery_82.ogg	82.029	44100	113752	44100	113752	VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_A#4_Main_LongBow_rr2.wav
+psaltery	psaltery_72.ogg	71.974	44100	113588	44100	113588	VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_C4_Main_LongBow_rr1.wav
+psaltery	psaltery_84.ogg	84.008	44100	113574	44100	113574	VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_C5_Main_LongBow_rr1.wav
+psaltery	psaltery_74.ogg	73.943	44100	114646	44100	114646	VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_D4_Main_LongBow_rr1.wav
+psaltery	psaltery_86.ogg	85.996	44100	114548	44100	114548	VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_D5_Main_LongBow_rr2.wav
+psaltery	psaltery_76.ogg	75.998	44100	114408	44100	114408	VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_E4_Main_LongBow_rr2.wav
+psaltery	psaltery_88.ogg	88.030	44100	114624	44100	114624	VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_E5_Main_LongBow_rr2.wav
+psaltery	psaltery_78.ogg	78.006	44100	113730	44100	113730	VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_F#4_Main_LongBow_rr1.wav
+psaltery	psaltery_90.ogg	89.965	44100	114586	44100	114586	VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_F#5_Main_LongBow_rr2.wav
+psaltery	psaltery_80.ogg	80.003	44100	114652	44100	114652	VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_G#4_Main_LongBow_rr1.wav
+lyre	lyre_68.ogg	68.007	44100	176400	0	0	cithara/Samples/finger/cithara_ab4_finger_rr1.wav
+lyre	lyre_80.ogg	79.843	44100	176400	0	0	cithara/Samples/finger/cithara_ab5_finger_rr1.wav
+lyre	lyre_71.ogg	70.904	44100	176400	0	0	cithara/Samples/finger/cithara_b4_finger_rr1.wav
+lyre	lyre_73.ogg	72.787	44100	176400	0	0	cithara/Samples/finger/cithara_db5_finger_rr1.wav
+lyre	lyre_64.ogg	63.908	44100	176400	0	0	cithara/Samples/finger/cithara_e4_finger_rr1.wav
+lyre	lyre_76.ogg	75.815	44100	176400	0	0	cithara/Samples/finger/cithara_e5_finger_rr1.wav
+lyre	lyre_75.ogg	74.874	44100	176400	0	0	cithara/Samples/finger/cithara_eb5_finger_rr1.wav
+lyre	lyre_66.ogg	65.857	44100	176400	0	0	cithara/Samples/finger/cithara_gb4_finger_rr1.wav
+lyre	lyre_78.ogg	77.802	44100	176400	0	0	cithara/Samples/finger/cithara_gb5_finger_rr1.wav
+zither	zither_69.ogg	68.827	44100	154350	0	0	zither/Samples/mel/prime_zither_a4_mel_rr1.flac
+zither	zither_81.ogg	80.738	44100	154350	0	0	zither/Samples/mel/prime_zither_a5_mel_rr1.flac
+zither	zither_93.ogg	92.735	44100	154350	0	0	zither/Samples/mel/prime_zither_a6_mel_rr1.flac
+zither	zither_68.ogg	67.808	44100	154350	0	0	zither/Samples/mel/prime_zither_ab4_mel_rr1.flac
+zither	zither_80.ogg	79.749	44100	154350	0	0	zither/Samples/mel/prime_zither_ab5_mel_rr1.flac
+zither	zither_92.ogg	91.714	44100	154350	0	0	zither/Samples/mel/prime_zither_ab6_mel_rr1.flac
+zither	zither_71.ogg	70.856	44100	154350	0	0	zither/Samples/mel/prime_zither_b4_mel_rr1.flac
+zither	zither_83.ogg	82.722	44100	154350	0	0	zither/Samples/mel/prime_zither_b5_mel_rr1.flac
+zither	zither_95.ogg	94.831	44100	144920	0	0	zither/Samples/mel/prime_zither_b6_mel_rr1.flac
+zither	zither_70.ogg	69.799	44100	154350	0	0	zither/Samples/mel/prime_zither_bb4_mel_rr1.flac
+zither	zither_82.ogg	81.687	44100	154350	0	0	zither/Samples/mel/prime_zither_bb5_mel_rr1.flac
+zither	zither_94.ogg	93.734	44100	134660	0	0	zither/Samples/mel/prime_zither_bb6_mel_rr1.flac
+zither	zither_72.ogg	71.830	44100	154350	0	0	zither/Samples/mel/prime_zither_c5_mel_rr1.flac
+zither	zither_84.ogg	83.728	44100	154350	0	0	zither/Samples/mel/prime_zither_c6_mel_rr1.flac
+zither	zither_74.ogg	73.866	44100	154350	0	0	zither/Samples/mel/prime_zither_d5_mel_rr1.flac
+zither	zither_86.ogg	85.716	44100	154350	0	0	zither/Samples/mel/prime_zither_d6_mel_rr1.flac
+zither	zither_73.ogg	72.770	44100	154350	0	0	zither/Samples/mel/prime_zither_db5_mel_rr1.flac
+zither	zither_85.ogg	84.668	44100	154350	0	0	zither/Samples/mel/prime_zither_db6_mel_rr1.flac
+zither	zither_76.ogg	75.775	44100	154350	0	0	zither/Samples/mel/prime_zither_e5_mel_rr1.flac
+zither	zither_88.ogg	87.777	44100	154350	0	0	zither/Samples/mel/prime_zither_e6_mel_rr1.flac
+zither	zither_75.ogg	74.744	44100	154350	0	0	zither/Samples/mel/prime_zither_eb5_mel_rr1.flac
+zither	zither_87.ogg	86.668	44100	154350	0	0	zither/Samples/mel/prime_zither_eb6_mel_rr1.flac
+zither	zither_77.ogg	76.759	44100	154350	0	0	zither/Samples/mel/prime_zither_f5_mel_rr1.flac
+zither	zither_89.ogg	88.702	44100	154350	0	0	zither/Samples/mel/prime_zither_f6_mel_rr1.flac
+zither	zither_67.ogg	66.866	44100	154350	0	0	zither/Samples/mel/prime_zither_g4_mel_rr1.flac
+zither	zither_79.ogg	78.787	44100	154350	0	0	zither/Samples/mel/prime_zither_g5_mel_rr1.flac
+zither	zither_91.ogg	90.723	44100	154350	0	0	zither/Samples/mel/prime_zither_g6_mel_rr1.flac
+zither	zither_78.ogg	77.777	44100	154350	0	0	zither/Samples/mel/prime_zither_gb5_mel_rr1.flac
+zither	zither_90.ogg	89.653	44100	154350	0	0	zither/Samples/mel/prime_zither_gb6_mel_rr1.flac

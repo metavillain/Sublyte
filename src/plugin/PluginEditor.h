@@ -64,6 +64,10 @@ public:
     void resized() override;
     // How loud the layer is right now (its peak); the dot glows with it.
     void setLevel (float peak);
+    // rules.md "More strings and an instrument panel": the sound menu lists the
+    // instruments that are on, Blank Synth, and the sound playing now.
+    void refreshSoundMenu();
+    std::vector<int> soundMenuPresets() const { return menuPresets; }   // what the menu lists (tests)
 
     Learnable<juce::ToggleButton> onSwitch;
     Learnable<LockButton> lock;
@@ -79,8 +83,58 @@ private:
     float k = 1.0f;   // the card's size relative to its design size (232 px tall)
     juce::Label levelLabel, blendLabel, toneLabel;
     std::unique_ptr<ButtonAttachment> onAttachment;
-    std::unique_ptr<ComboAttachment> soundAttachment, speedAttachment;
+    // the sound menu leaves out instruments that are off, so its items are not
+    // the parameter's choices one for one: bound by hand
+    std::unique_ptr<juce::ParameterAttachment> soundBinding;
+    int soundNow = 0;
+    std::vector<int> menuPresets;
+    std::unique_ptr<ComboAttachment> speedAttachment;
     std::unique_ptr<SliderAttachment> levelAttachment, blendAttachment, toneAttachment;
+};
+
+// rules.md "More strings and an instrument panel": every instrument with an on /
+// off switch, grouped, with the layers that can play it (lit: playing now).
+// Off: the dice skip it and the layer menus hide it. Slides out over the right
+// side of the window.
+class InstrumentPanel : public juce::Component
+{
+public:
+    explicit InstrumentPanel (SublyteProcessor&);
+    std::function<void()> onClose;
+    std::function<void (const juce::String&)> onMessage;   // for the help line: why a switch stayed on
+    void refresh();   // the switches and the lights follow the processor
+    void setScale (float s);
+    int preferredWidth() const { return juce::roundToInt (500.0f * k); }
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+    // One instrument: its name, a dot for each layer, its switch.
+    class Row : public juce::Component
+    {
+    public:
+        explicit Row (int instrument);
+        void paint (juce::Graphics&) override;
+        void resized() override;
+        void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+        void mouseExit (const juce::MouseEvent&) override { repaint(); }
+        const int instrument;
+        juce::ToggleButton toggle;
+        bool canPlay[sub::numLayers] {}, playing[sub::numLayers] {}, layerOn[sub::numLayers] {};
+        float k = 1.0f;
+    };
+    Row* rowFor (int instrument);   // tests: click its switch
+
+private:
+    SublyteProcessor& proc;
+    float k = 1.0f;
+    juce::TextButton done { "Done" };
+    juce::Viewport viewport;
+    juce::Component list;
+    std::vector<std::unique_ptr<Row>> rows;
+    std::vector<std::unique_ptr<juce::Label>> headings;   // one per group, in the list
+    std::vector<int> headingGroup;
+    juce::Rectangle<float> legendArea;
 };
 
 // The "build it from scratch" page for one layer: PLACEHOLDER controls
@@ -126,6 +180,12 @@ public:
     void refresh() { timerCallback(); }
     void closeFineTune() { fineTune.setVisible (false); }
     void learnMidi (const juce::String& target);   // what "Learn MIDI" in a control's right-click menu does
+    // the instrument panel: slides in and out; at once for the snapshots and tests
+    void showInstruments (bool show, bool slide = true);
+    bool instrumentsShown() const { return instrumentsOpen; }
+    InstrumentPanel& instrumentPanelForTests() { return instrumentPanel; }
+    LayerCard& layerCardForTests (int layer) { return *layerCards[layer]; }
+    juce::String helpText() const { return help.getText(); }
 
 private:
     void timerCallback() override;
@@ -152,6 +212,7 @@ private:
     Learnable<PlayButton> playButton;
     Learnable<juce::Slider> tempo;
     juce::TextButton infoButton { "i" };
+    juce::TextButton instrumentsButton { "Instruments" };
 
     // moods: a row of their own, under the header
     Learnable<juce::TextButton> moodButtons[sub::numMoods];
@@ -171,6 +232,14 @@ private:
     // layers
     std::unique_ptr<LayerCard> layerCards[sub::numLayers];
     FineTunePanel fineTune;
+
+    // the instrument panel, over the right side of the window
+    InstrumentPanel instrumentPanel;
+    juce::Rectangle<int> instrumentsArea;   // where it sits when it is all the way out
+    bool instrumentsOpen = false;
+    float instrumentsOut = 0.0f;            // 0 = hidden, 1 = all the way out
+    int lastInstrumentsVersion = -1;
+    void placeInstrumentPanel();
 
     // footer: the mood knobs | help | space and volume
     static constexpr int numMoodKnobs = 4;

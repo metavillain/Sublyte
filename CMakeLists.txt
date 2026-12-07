@@ -44,6 +44,7 @@ set(SUBLYTE_ENGINE_SOURCES
 set(SUBLYTE_PLUGIN_SOURCES
     src/plugin/Parameters.cpp
     src/plugin/MidiMap.cpp
+    src/plugin/InstrumentChoices.cpp
     src/plugin/SampleBank.cpp
     src/plugin/Theme.cpp
     src/plugin/PluginProcessor.cpp
@@ -116,13 +117,16 @@ target_link_libraries(SublyteTestHost
         juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
-# SampleBuilder (tools/SampleBuilder.cpp): turns the raw VSCO 2 recordings in
+# SampleBuilder (tools/SampleBuilder.cpp): turns the raw recordings in
 # build/samples-raw into the small looped, compressed set in assets/samples.
-# Run by bin/check.ps1 -Samples; its output is committed.
+# Run by bin/check.ps1 -Samples; its output is committed. It reads FLAC (the
+# Hungarian zither comes as FLAC); the plugin itself never does.
 # ---------------------------------------------------------------------------
 juce_add_console_app(SampleBuilder PRODUCT_NAME "SampleBuilder")
 target_sources(SampleBuilder PRIVATE tools/SampleBuilder.cpp)
-target_compile_definitions(SampleBuilder PRIVATE ${SUBLYTE_JUCE_OPTIONS})
+set(SAMPLEBUILDER_JUCE_OPTIONS ${SUBLYTE_JUCE_OPTIONS})
+list(TRANSFORM SAMPLEBUILDER_JUCE_OPTIONS REPLACE "JUCE_USE_FLAC=0" "JUCE_USE_FLAC=1")
+target_compile_definitions(SampleBuilder PRIVATE ${SAMPLEBUILDER_JUCE_OPTIONS})
 target_link_libraries(SampleBuilder
     PRIVATE juce::juce_audio_formats
     PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)

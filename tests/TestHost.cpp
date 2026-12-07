@@ -198,6 +198,22 @@ std::vector<float> renderVoice (const sub::SoundSettings& s, int note, double se
     return L;
 }
 
+// A sound by its name, on a layer (-1: not on that layer). New sounds join the
+// end of the lists, so tests look them up rather than counting.
+int presetNamed (int layer, const char* name)
+{
+    for (int p = 0; p < sub::numPresets (layer); ++p)
+        if (String (sub::preset (layer, p).name) == name) return p;
+    return -1;
+}
+
+int instrumentNamed (const char* name)
+{
+    for (int i = 0; i < sub::numInstruments(); ++i)
+        if (String (sub::instrumentName (i)) == name) return i;
+    return -1;
+}
+
 uint64_t planHash (const sub::PassPlan& p)
 {
     uint64_t h = 1469598103934665603ull;
@@ -345,20 +361,37 @@ void testPlans()
 void testSamples()
 {
     section ("Recordings");
+    // the first Sublyte in a DAW decodes them all when it is first prepared
+    const double loadStart = Time::getMillisecondCounterHiRes();
     const auto& set = SampleBank::get();
+    std::cout << "  decoding the recordings took " << roundToInt (Time::getMillisecondCounterHiRes() - loadStart) << " ms\n";
     check (! SampleBank::report().contains ("problem"), "the built-in sample set loads", SampleBank::report());
     for (int i = 0; i < sub::numSampleInstruments; ++i)
-        check (set.zones[i].size() >= 10, String ("instrument has its notes: ") + sub::sampleInstrumentId (i),
+    {
+        // the medieval lyre is a small instrument: 10 strings, one left out of tune
+        const size_t least = i == sub::lyreSample ? 8 : 10;
+        check (set.zones[i].size() >= least, String ("instrument has its notes: ") + sub::sampleInstrumentId (i),
                String ((int) set.zones[i].size()) + " notes");
+    }
 
     // Each recording plays in tune, including notes between recordings.
     struct Case { int layer, preset; std::vector<int> notes; };
     const Case cases[] = { { sub::chordsLayer, 0, { 43, 50, 57, 64, 71, 78 } },   // string section
                            { sub::melodyLayer, 0, { 58, 65, 72, 79 } },          // solo violin
                            { sub::arpLayer, 0, { 50, 62, 74 } },                 // harp
-                           { sub::arpLayer, 1, { 48, 62, 75 } } };               // piano
+                           { sub::arpLayer, 1, { 48, 62, 75 } },                 // piano
+                           // rules.md "More strings and an instrument panel": within each one's range
+                           { sub::chordsLayer, presetNamed (sub::chordsLayer, "Viola Section"), { 50, 57, 64, 71, 78 } },
+                           { sub::chordsLayer, presetNamed (sub::chordsLayer, "Cello Section"), { 38, 45, 52, 59, 66, 73 } },
+                           { sub::droneLayer, presetNamed (sub::droneLayer, "Solo Cello"), { 38, 45, 52, 59, 66, 76 } },
+                           { sub::melodyLayer, presetNamed (sub::melodyLayer, "Erhu"), { 63, 69, 75, 80 } },
+                           { sub::arpLayer, presetNamed (sub::arpLayer, "Dan Tranh"), { 48, 55, 62, 70, 77 } },
+                           { sub::melodyLayer, presetNamed (sub::melodyLayer, "Bowed Psaltery"), { 71, 78, 85 } },
+                           { sub::arpLayer, presetNamed (sub::arpLayer, "Medieval Lyre"), { 65, 72, 79 } },
+                           { sub::arpLayer, presetNamed (sub::arpLayer, "Hungarian Zither"), { 68, 75, 82, 90 } } };
     for (auto& c : cases)
     {
+        if (c.preset < 0) { check (false, "a sound the tests expect is missing"); continue; }
         auto s = sub::resolve (c.layer, c.preset, {});
         s.sampleMix = 1.0f; s.synthMix = 0.0f; s.movement = 0.0f;
         double worst = 0.0;
@@ -375,27 +408,39 @@ void testSamples()
                detail.trim() + " cents");
     }
 
-    // A held string note loops without a click and without fading.
-    auto s = sub::resolve (sub::chordsLayer, 0, {});
-    s.sampleMix = 1.0f; s.synthMix = 0.0f; s.movement = 0.0f;
-    // The recording swells as it is bowed, so compare whole loop lengths.
-    const auto x = renderVoice (s, 62, 14.0);
-    const auto* zone = set.zoneFor (sub::stringsSample, 62.0f);
-    const double loopSeconds = zone != nullptr ? (double) (zone->loopEnd - zone->loopStart) / zone->sampleRate : 1.0;
-    const double span = loopSeconds * std::floor (4.0 / loopSeconds);
-    const double early = rmsDb (x, 48000.0, 1.5, 1.5 + span), late = rmsDb (x, 48000.0, 13.5 - span, 13.5);
-    check (std::abs (early - late) < 1.0, "a held recording keeps its level through the loop",
-           String (early, 1) + " dB then " + String (late, 1) + " dB, over " + String (span, 1) + " s each");
-    double diffSum = 0.0, maxDiff = 0.0;
-    const int a = 48000, b = 48000 * 14 - 1;
-    for (int i = a; i < b; ++i)
+    // A held note loops without a click and without fading: every bowed recording.
+    struct Held { int layer; const char* name; int sample, note; };
+    const Held held[] = { { sub::chordsLayer, "Strings", sub::stringsSample, 62 },
+                          { sub::chordsLayer, "Viola Section", sub::violasSample, 62 },
+                          { sub::chordsLayer, "Cello Section", sub::cellosSample, 50 },
+                          { sub::droneLayer, "Solo Cello", sub::celloSample, 48 },
+                          { sub::melodyLayer, "Erhu", sub::erhuSample, 70 },
+                          { sub::melodyLayer, "Bowed Psaltery", sub::psalterySample, 78 } };
+    for (auto& h : held)
     {
-        const double d = std::abs (x[(size_t) i] - x[(size_t) i - 1]);
-        diffSum += d * d;
-        maxDiff = std::max (maxDiff, d);
+        const int preset = presetNamed (h.layer, h.name);
+        if (preset < 0) { check (false, String ("a sound the tests expect is missing: ") + h.name); continue; }
+        auto s = sub::resolve (h.layer, preset, {});
+        s.sampleMix = 1.0f; s.synthMix = 0.0f; s.movement = 0.0f;
+        // The recording swells as it is bowed, so compare whole loop lengths.
+        const auto x = renderVoice (s, h.note, 14.0);
+        const auto* zone = set.zoneFor (h.sample, (float) h.note);
+        const double loopSeconds = zone != nullptr ? (double) (zone->loopEnd - zone->loopStart) / zone->sampleRate : 1.0;
+        const double span = loopSeconds * std::floor (4.0 / loopSeconds);
+        const double early = rmsDb (x, 48000.0, 1.5, 1.5 + span), late = rmsDb (x, 48000.0, 13.5 - span, 13.5);
+        check (std::abs (early - late) < 1.0, String ("a held recording keeps its level through the loop: ") + h.name,
+               String (early, 1) + " dB then " + String (late, 1) + " dB, over " + String (span, 1) + " s each");
+        double diffSum = 0.0, maxDiff = 0.0;
+        const int a = 48000, b = 48000 * 14 - 1;
+        for (int i = a; i < b; ++i)
+        {
+            const double d = std::abs (x[(size_t) i] - x[(size_t) i - 1]);
+            diffSum += d * d;
+            maxDiff = std::max (maxDiff, d);
+        }
+        const double ratio = maxDiff / std::sqrt (diffSum / (b - a));
+        check (ratio < 10.0, String ("no clicks where a recording loops: ") + h.name, "largest step " + String (ratio, 1) + "x the usual");
     }
-    const double ratio = maxDiff / std::sqrt (diffSum / (b - a));
-    check (ratio < 10.0, "no clicks where a recording loops", "largest step " + String (ratio, 1) + "x the usual");
 }
 
 void testSynths()
@@ -405,7 +450,10 @@ void testSynths()
     const Case cases[] = { { sub::chordsLayer, 5, 57, 8.0, false },     // blank synth (saw)
                            { sub::arpLayer, 4, 64, 12.0, false },       // soft pluck
                            { sub::arpLayer, 2, 64, 35.0, false },       // biwa: the sawari bends it a little
-                           { sub::arpLayer, 3, 72, 5.0, true } };       // glass bells
+                           { sub::arpLayer, 3, 72, 5.0, true },         // glass bells
+                           // the sitar: its broad bridge bends it like the biwa's
+                           { sub::arpLayer, presetNamed (sub::arpLayer, "Sitar"), 64, 35.0, false },
+                           { sub::melodyLayer, presetNamed (sub::melodyLayer, "Sitar"), 69, 35.0, false } };
     for (auto& c : cases)
     {
         auto s = sub::resolve (c.layer, c.preset, {});
@@ -445,6 +493,7 @@ void testSynths()
                        "recording " + String (ds, 1) + ", synth " + String (dy, 1) + " dB");
             }
         }
+    std::cout << "  recording minus synth, for balancing: " << levels << "\n";
     check (silent == 0, "every sound makes sound", quiet);
     check (loud == 0, "no single note clips");
 }
@@ -1341,6 +1390,265 @@ void testLearnUi()
 }
 
 // ---------------------------------------------------------------------------
+// rules.md "More strings and an instrument panel"
+void testInstruments()
+{
+    section ("Instruments on and off");
+    using Waiting = SublyteProcessor::Waiting;
+    const auto file = InstrumentChoices::defaultFile();
+    auto allOn = [&file] { file.deleteFile(); };   // no list: everything on
+    allOn();
+    check (file.isAChildOf (settingsDir), "the instrument list is kept in the tests' own folder", file.getFullPathName());
+
+    auto soundOf = [] (SublyteProcessor& p, int l) { return (int) plainOf (p, ids::layerParam (l, "sound")); };
+    auto playingOn = [&soundOf] (SublyteProcessor& p, int l) { return sub::instrumentOf (l, soundOf (p, l)); };
+    auto everyLayerOn = [&playingOn] (SublyteProcessor& p)
+    {
+        String bad;
+        for (int l = 0; l < sub::numLayers; ++l)
+            if (const int i = playingOn (p, l); i >= 0 && ! p.isInstrumentOn (i)) bad << sub::layerName (l) << ":" << sub::instrumentName (i) << " ";
+        return bad;
+    };
+
+    // the panel's list: every finished sound is in it once, and offered somewhere
+    {
+        String unlisted, unoffered, twice;
+        for (int l = 0; l < sub::numLayers; ++l)
+            for (int p = 0; p < sub::numPresets (l); ++p)
+                if (sub::diceCanPick (l, p) && sub::instrumentOf (l, p) < 0) unlisted << sub::preset (l, p).name << " ";
+        for (int i = 0; i < sub::numInstruments(); ++i)
+        {
+            bool offered = false;
+            for (int l = 0; l < sub::numLayers; ++l) offered = offered || sub::presetOf (l, i) >= 0;
+            if (! offered) unoffered << sub::instrumentName (i) << " ";
+            for (int j = 0; j < i; ++j)
+                if (String (sub::instrumentName (i)) == sub::instrumentName (j)) twice << sub::instrumentName (i) << " ";
+        }
+        check (unlisted.isEmpty() && twice.isEmpty(), "every finished sound is in the instrument panel, once", unlisted + twice);
+        check (unoffered.isEmpty(), "every instrument in the panel is on some layer's list", unoffered);
+        check (sub::numInstruments() <= 64, "the instruments fit the on / off list", String (sub::numInstruments()));
+        check (instrumentNamed ("Blank Synth") < 0, "Blank Synth is not in the panel");
+    }
+
+    // the dice skip what is off
+    {
+        int offPicked = 0, stuck = 0;
+        for (int l = 0; l < sub::numLayers; ++l)
+            for (uint32_t seed = 1; seed <= 300; ++seed)
+            {
+                const auto on = (sub::InstrumentMask) ((uint64_t) seed * 0x9E3779B97F4A7C15ull);   // about half off
+                const int current = 0, got = sub::rollSound (l, current, seed, on);
+                bool any = false;
+                for (int p = 1; p < sub::numPresets (l); ++p)
+                    any = any || (sub::diceCanPick (l, p) && sub::isOn (on, sub::instrumentOf (l, p)));
+                if (got != current && ! sub::isOn (on, sub::instrumentOf (l, got))) ++offPicked;
+                if (any && got == current) ++stuck;
+            }
+        check (offPicked == 0, "the dice never pick an instrument that is off", String (offPicked));
+        check (stuck == 0, "... and still pick one that is on", String (stuck));
+    }
+
+    // off: the layer playing it changes at once, a locked one too, as made; not a step for Back
+    {
+        allOn();
+        auto p = std::make_unique<SublyteProcessor>();
+        const int l = sub::chordsLayer, was = playingOn (*p, l);
+        p->setLocked (l, true);
+        setPlainOf (*p, ids::layerParam (l, "tone"), 0.8f);
+        setPlainOf (*p, ids::layerParam (l, "octave"), 1.0f);
+        String othersBefore;
+        for (int o = 0; o < sub::numLayers; ++o)
+            if (playingOn (*p, o) != was) othersBefore << o << ":" << soundOf (*p, o) << " ";
+        const int refused = p->setInstrumentOn (was, false);
+        const int now = playingOn (*p, l);
+        check (refused < 0 && ! p->isInstrumentOn (was) && now >= 0 && now != was && p->isInstrumentOn (now),
+               "turning off what a layer plays changes it at once to one that is on",
+               String (sub::instrumentName (was)) + " -> " + sub::instrumentName (now));
+        check (p->isLocked (l), "... a locked layer too, and it stays locked");
+        check (plainOf (*p, ids::layerParam (l, "tone")) == 0.5f && plainOf (*p, ids::layerParam (l, "octave")) == 0.0f,
+               "... and the new one arrives as made");
+        check (! p->canGoBack(), "... and it is not a step Back undoes");
+        String othersAfter;
+        for (int o = 0; o < sub::numLayers; ++o)
+            if (othersBefore.contains (String (o) + ":")) othersAfter << o << ":" << soundOf (*p, o) << " ";
+        check (othersAfter == othersBefore, "... and layers playing something else keep it", othersBefore + "/ " + othersAfter);
+
+        check (file.existsAsFile(), "the list is saved at once");
+        auto q = std::make_unique<SublyteProcessor>();
+        check (! q->isInstrumentOn (was), "a new Sublyte has it off too");
+        check (soundOf (*q, l) != 0 && everyLayerOn (*q).isEmpty(),
+               "a new Sublyte starting on an instrument that is off here changes it", everyLayerOn (*q));
+        p->setInstrumentOn (was, true);
+        check (p->isInstrumentOn (was) && ! file.loadFileAsString().contains (sub::instrumentName (was)), "... and on again");
+    }
+
+    // a layer's last instrument stays on
+    {
+        allOn();
+        auto p = std::make_unique<SublyteProcessor>();
+        const int l = sub::droneLayer;
+        std::vector<int> offered;
+        for (int i = 0; i < sub::numInstruments(); ++i)
+            if (sub::presetOf (l, i) >= 0) offered.push_back (i);
+        int refused = -1, at = -1;
+        for (size_t n = 0; n < offered.size() && refused < 0; ++n)
+            if ((refused = p->setInstrumentOn (offered[n], false)) >= 0) at = (int) n;
+        check (refused == l && at == (int) offered.size() - 1 && p->isInstrumentOn (offered.back()),
+               "a layer's last instrument cannot be turned off", String (at + 1) + " of " + String ((int) offered.size()));
+        check (playingOn (*p, l) == offered.back(), "... and that layer plays it");
+        p->rollWithSeed (3);
+        check (everyLayerOn (*p).isEmpty(), "... and a roll keeps every layer on instruments that are on", everyLayerOn (*p));
+    }
+
+    // a saved project opens as it was saved; a DAW can still choose any instrument
+    {
+        allOn();
+        auto a = std::make_unique<SublyteProcessor>();
+        a->rollWithSeed (21);
+        MemoryBlock state;
+        a->getStateInformation (state);
+        const auto saved = soundsOf (*a);
+        a->setInstrumentOn (playingOn (*a, sub::melodyLayer), false);
+        auto b = std::make_unique<SublyteProcessor>();
+        b->setStateInformation (state.getData(), (int) state.getSize());
+        for (int i = 0; i < 40; ++i) b->handlePendingActions();
+        check (soundsOf (*b) == saved, "a saved project opens as it was saved, with an instrument that is off here",
+               saved + " / " + soundsOf (*b));
+        const int harp = instrumentNamed ("Harp");
+        a->setInstrumentOn (harp, false);
+        for (int i = 0; i < 40; ++i) b->handlePendingActions();
+        setPlainOf (*b, ids::layerParam (sub::arpLayer, "sound"), (float) sub::presetOf (sub::arpLayer, harp));
+        for (int i = 0; i < 40; ++i) b->handlePendingActions();
+        check (! b->isInstrumentOn (harp) && playingOn (*b, sub::arpLayer) == harp, "a DAW can still choose an instrument that is off");
+    }
+
+    // another open Sublyte: its menus and dice follow the list; what it plays does not change
+    {
+        allOn();
+        auto a = std::make_unique<SublyteProcessor>(), b = std::make_unique<SublyteProcessor>();
+        const int x = playingOn (*b, sub::chordsLayer);
+        const auto sounds = soundsOf (*b);
+        const int version = b->instrumentsVersion();
+        a->setInstrumentOn (x, false);
+        for (int i = 0; i < 31; ++i) b->handlePendingActions();
+        check (! b->isInstrumentOn (x) && b->instrumentsVersion() != version, "another open Sublyte picks up the list");
+        check (soundsOf (*b) == sounds, "... and what it plays does not change", sounds + " / " + soundsOf (*b));
+        String landedOff;
+        for (uint32_t s = 4; s < 40; ++s)
+        {
+            b->rollWithSeed (s);
+            landedOff << everyLayerOn (*b);
+        }
+        check (landedOff.isEmpty(), "... and its dice skip what is off", landedOff);
+    }
+
+    // with two instruments on, every roll moves the layer to the other one
+    {
+        allOn();
+        auto p = std::make_unique<SublyteProcessor>();
+        const int l = sub::chordsLayer, a = playingOn (*p, l);
+        int b = -1, refusals = 0;
+        for (int i = 0; i < sub::numInstruments(); ++i)
+            if (sub::presetOf (l, i) >= 0 && i != a)
+            {
+                if (b < 0) b = i;
+                else refusals += p->setInstrumentOn (i, false) >= 0 ? 1 : 0;
+            }
+        int same = 0;
+        String path;
+        for (uint32_t s = 1; s <= 12; ++s)
+        {
+            const int before = soundOf (*p, l);
+            p->rollWithSeed (s);
+            same += soundOf (*p, l) == before ? 1 : 0;
+            path << sub::instrumentName (playingOn (*p, l)) << ", ";
+        }
+        check (refusals == 0 && same == 0, "with two instruments on, every roll moves a layer to the other one", path);
+    }
+
+    // a roll waiting for its bar lands on an instrument that is on
+    {
+        allOn();
+        Player pl;
+        pl.start();
+        pl.blocks (200);
+        const uint32_t seed = 55;
+        const int coming = sub::instrumentOf (sub::arpLayer, sub::rollSound (sub::arpLayer, soundOf (*pl.p, sub::arpLayer), seed));
+        pl.p->rollWithSeed (seed);
+        pl.p->setInstrumentOn (coming, false);
+        check (pl.p->waiting() == Waiting::roll, "turning off an instrument while a roll waits: the roll still waits");
+        pl.blocks (400);
+        pl.p->handlePendingActions();
+        const int landed = playingOn (*pl.p, sub::arpLayer);
+        check (pl.p->waiting() == Waiting::nothing && landed != coming && pl.p->isInstrumentOn (landed),
+               "... and lands on an instrument that is on", String (sub::instrumentName (coming)) + " -> " + sub::instrumentName (landed));
+    }
+
+    // Back to an instrument turned off since: it changes, as turning it off would
+    {
+        allOn();
+        auto p = std::make_unique<SublyteProcessor>();
+        const auto loop0 = p->currentLoop();
+        const int was = playingOn (*p, sub::melodyLayer);
+        p->rollWithSeed (8);
+        p->setInstrumentOn (was, false);
+        p->goBack();
+        const int back = playingOn (*p, sub::melodyLayer);
+        check (back != was && p->isInstrumentOn (back) && p->currentLoop() == loop0,
+               "Back to an instrument that is off since: the rest goes back, that layer changes",
+               String (sub::instrumentName (was)) + " -> " + sub::instrumentName (back));
+    }
+
+    // the panel and the menus
+    {
+        allOn();
+        auto p = std::make_unique<SublyteProcessor>();
+        std::unique_ptr<AudioProcessorEditor> editor (p->createEditor());
+        auto* ed = dynamic_cast<SublyteEditor*> (editor.get());
+        editor->setSize (1000, 640);
+        auto& card = ed->layerCardForTests (sub::arpLayer);
+        check ((int) card.soundMenuPresets().size() == sub::numPresets (sub::arpLayer), "with everything on, a layer's menu lists all its sounds");
+
+        ed->showInstruments (true, false);
+        auto& panel = ed->instrumentPanelForTests();
+        check (panel.isVisible() && panel.getRight() <= editor->getWidth() && panel.getX() > editor->getWidth() / 3,
+               "the Instruments button opens the panel over the right side", panel.getBounds().toString());
+        int unlit = 0;
+        for (int l = 0; l < sub::numLayers; ++l)
+            if (auto* row = panel.rowFor (playingOn (*p, l)); row == nullptr || ! row->playing[l]) ++unlit;
+        check (unlit == 0, "the panel lights the layers playing each instrument", String (unlit) + " not lit");
+
+        const int harp = instrumentNamed ("Harp"), harpPreset = sub::presetOf (sub::arpLayer, harp);
+        if (playingOn (*p, sub::arpLayer) == harp) setPlainOf (*p, ids::layerParam (sub::arpLayer, "sound"), (float) sub::presetOf (sub::arpLayer, instrumentNamed ("Piano")));
+        panel.rowFor (harp)->toggle.setToggleState (false, sendNotificationSync);
+        ed->refresh();
+        auto items = card.soundMenuPresets();
+        auto lists = [&items] (int preset) { return std::find (items.begin(), items.end(), preset) != items.end(); };
+        check (! p->isInstrumentOn (harp) && ! lists (harpPreset), "its switch turns an instrument off, and the menus leave it out");
+        check (lists (presetNamed (sub::arpLayer, "Blank Synth")), "... Blank Synth stays in the menus");
+        setPlainOf (*p, ids::layerParam (sub::arpLayer, "sound"), (float) harpPreset);
+        items = card.soundMenuPresets();
+        check (lists (harpPreset) && card.sound.getSelectedId() == harpPreset + 1, "... and one a DAW chose shows while it plays");
+        const int pianoPreset = sub::presetOf (sub::arpLayer, instrumentNamed ("Piano"));
+        card.sound.setSelectedId (pianoPreset + 1, sendNotificationSync);
+        check (soundOf (*p, sub::arpLayer) == pianoPreset, "picking from a menu still sets the sound", String (soundOf (*p, sub::arpLayer)));
+
+        std::vector<int> drone;
+        for (int i = 0; i < sub::numInstruments(); ++i)
+            if (sub::presetOf (sub::droneLayer, i) >= 0) drone.push_back (i);
+        for (int i : drone) panel.rowFor (i)->toggle.setToggleState (false, sendNotificationSync);
+        check (panel.rowFor (drone.back())->toggle.getToggleState() && p->isInstrumentOn (drone.back())
+                   && ed->helpText().contains ("stays on") && ed->helpText().contains (sub::layerName (sub::droneLayer)),
+               "a layer's last switch stays on, and the help line says why", ed->helpText());
+
+        ed->showInstruments (false, false);
+        check (! panel.isVisible(), "Done closes it");
+        editor.reset();
+    }
+    allOn();
+}
+
+// ---------------------------------------------------------------------------
 // the built plugin, loaded like a DAW loads it
 struct TestPlayHead : public AudioPlayHead
 {
@@ -1595,8 +1903,18 @@ int snapshots (const File& dir)
     shoot (*editor, "ui-small-main.png");
     ed->openFineTune (sub::chordsLayer);
     shoot (*editor, "ui-small-fine-tune.png");
-    // MIDI learn under way, and a roll waiting for the next bar (last: the roll lands later)
     ed->closeFineTune();
+    // the instrument panel, with two instruments off
+    proc->setInstrumentOn (instrumentNamed ("Sub Hum"), false);
+    proc->setInstrumentOn (instrumentNamed ("Glass Pad"), false);
+    ed->showInstruments (true, false);
+    ed->refresh();
+    shoot (*editor, "ui-small-instruments.png");
+    editor->setSize (1000, 640);
+    ed->refresh();
+    shoot (*editor, "ui-instruments.png");
+    ed->showInstruments (false, false);
+    // MIDI learn under way, and a roll waiting for the next bar (last: the roll lands later)
     editor->setSize (1000, 640);
     ed->learnMidi (ids::volume);
     proc->processBlock (buf, midi);   // the audio is running: the roll waits for its bar
@@ -1651,6 +1969,7 @@ int main (int argc, char* argv[])
         testMoods();
         testMidiControl();
         testLearnUi();
+        testInstruments();
         if (mode == "--test")
         {
             if (arg.isEmpty()) check (false, "--test needs the path of the built plugin");

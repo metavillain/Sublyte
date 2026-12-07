@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cmath>
+#include <cstdint>
 #include <vector>
 
 namespace sub
@@ -14,10 +15,20 @@ enum SampleInstrument
     violinSample,        // VSCO 2 solo violin, arco with vibrato
     harpSample,
     pianoSample,         // upright piano, soft layer
+    // rules.md "More strings and an instrument panel" (append only: the ids
+    // below are permanent)
+    violasSample,        // VSCO 2 viola section
+    cellosSample,        // VSCO 2 cello section
+    celloSample,         // Karoryfer x bigcat solo cello
+    erhuSample,          // the Aliexpress erhu (sfzinstruments)
+    danTranhSample,      // VCSL dan tranh
+    psalterySample,      // VCSL bowed psaltery
+    lyreSample,          // Cithara Barbarica, a medieval lyre (sfzinstruments)
+    zitherSample,        // the Hungarian zither's melody strings (sfzinstruments)
     numSampleInstruments
 };
 
-const char* sampleInstrumentId (int instrument);   // "strings", "violin", "harp", "piano"
+const char* sampleInstrumentId (int instrument);   // "strings", "violin", "harp", "piano", ...
 
 // One recorded note.
 struct SampleZone
@@ -26,7 +37,10 @@ struct SampleZone
     double sampleRate = 44100.0;
     int length = 0;
     int loopStart = 0, loopEnd = 0;   // loopEnd > loopStart: sustains forever
-    std::vector<float> left, right;
+    // 16-bit, like the recordings themselves: half the memory of float, which
+    // matters with a dozen instruments held in memory.
+    std::vector<int16_t> left, right;
+    static constexpr float toFloat = 1.0f / 32767.0f;
 
     bool loops() const { return loopEnd > loopStart; }
 };
@@ -54,7 +68,9 @@ struct SampleSet
 
 inline const char* sampleInstrumentId (int instrument)
 {
-    static const char* ids[numSampleInstruments] = { "strings", "violin", "harp", "piano" };
+    static const char* ids[numSampleInstruments] = { "strings", "violin", "harp", "piano",
+                                                     "violas", "cellos", "cello", "erhu",
+                                                     "dantranh", "psaltery", "lyre", "zither" };
     return instrument >= 0 && instrument < numSampleInstruments ? ids[instrument] : "";
 }
 } // namespace sub

@@ -112,11 +112,13 @@ Works on Apple Silicon and Intel Macs, macOS 10.13 or newer.
 - Click any chord to change it. Variation sets how much each pass changes.
 - Fine-tune on any layer shapes its sound; hover over anything and the bar at the
   bottom says what it does.
+- Instruments (top right) lists every instrument with an on / off switch. Off,
+  the dice never roll it and the layer menus leave it out.
 
 
 Sublyte is free software (GNU AGPLv3, see LICENSE.txt); its source code is in
-the Source folder. Recordings: VSCO 2 Community Edition, public domain (see
-CREDITS.txt).
+the Source folder. Recordings: Versilian Studios and the sfzinstruments
+collection, public domain (see CREDITS.txt).
 EOF
 
 # --- zip (ditto keeps the app and plugin bundles intact) -------------------------

@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "../engine/Engine.h"
+#include "InstrumentChoices.h"
 #include "MidiMap.h"
 
 #include <array>
@@ -89,6 +90,18 @@ public:
     void forgetMidi (const juce::String& target);
     const juce::File& midiMapFile() const { return midiMap.getFile(); }
 
+    // rules.md "More strings and an instrument panel": instruments on or off,
+    // kept on this computer. Off: the dice never pick it, the layer menus hide
+    // it, and a layer playing it changes at once to one that is on (even a
+    // locked layer; it stays locked). Message thread only.
+    bool isInstrumentOn (int instrument) const { return sub::isOn (instruments.mask(), instrument); }
+    sub::InstrumentMask instrumentsOn() const { return instruments.mask(); }
+    // Refused when it is the last instrument a layer has on: returns that
+    // layer, and nothing changes. Otherwise -1.
+    int setInstrumentOn (int instrument, bool on);
+    int instrumentsVersion() const { return instrumentsChanged.load(); }   // changes whenever the list does
+    const juce::File& instrumentsFile() const { return instruments.getFile(); }
+
     // Runs on the message thread (a timer). Everything a controller, a DAW or the
     // audio thread asked for that must happen there: rolls, Back, moods, learned
     // assignments, and making a roll that landed on its bar the saved state.
@@ -120,6 +133,13 @@ private:
     };
     Snapshot snapshot() const;
     void restore (const Snapshot&);
+
+    // rules.md "More strings and an instrument panel"
+    bool layerHasInstrumentOn (int layer, sub::InstrumentMask on) const;
+    bool changeIfOff (Snapshot&, int layer, uint32_t seed) const;   // true if it changed the layer
+    void moveOffInstruments (uint32_t seed);   // every layer, and a change waiting for its bar
+    InstrumentChoices instruments;
+    std::atomic<int> instrumentsChanged { 0 };
 
     // A roll or Back waiting for the next bar. The message thread fills
     // `pending` while `pendingState` is idle, then sets waitingForBar; the audio
