@@ -34,10 +34,10 @@ it never feels stuck.
 - **Real recordings blended with synthesis**: string section, solo violin,
   upright piano and harp, each layered with a synth sound (pads, plucks, bells,
   and a modelled *biwa*). One knob moves between real and synth.
-- **More strings** *(new)*: viola section, cello section and solo cello, the
+- **More strings** *(new in 0.3.0)*: viola section, cello section and solo cello, the
   Chinese *erhu*, the Vietnamese *đàn tranh* (the guzheng's cousin), a bowed
   psaltery, a medieval lyre, a Hungarian zither, and a modelled *sitar*.
-- **The Instruments panel** *(new)*: press *Instruments* at the top right and
+- **The Instruments panel** *(new in 0.3.0)*: press *Instruments* at the top right and
   switch any instrument on or off. Off, the dice never roll it and the layer
   menus leave it out; a layer playing it changes at once. Kept on your
   computer, for the app and every project.
@@ -56,7 +56,8 @@ it never feels stuck.
 
 One demo for each mood, straight out of Sublyte: a minute of the loop, then
 stop and the reverb's tail. Nothing added afterwards. (MP3, 1.6 MB each.)
-Rendered with 0.1.0; 0.2.0 renders every one of them bit for bit the same.
+Rendered with 0.1.0; 0.2.0 renders every one of them bit for bit the same,
+and 0.3.0 to within the smallest step of the 16-bit file.
 
 | Mood | Key, tempo | Sounds (chords, drone, arpeggio, melody) |
 |---|---|---|

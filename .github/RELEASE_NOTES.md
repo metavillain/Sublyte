@@ -1,24 +1,21 @@
-## Sublyte 0.2.0: play it from a MIDI controller
+## Sublyte 0.3.0: more strings, and choose your instruments
 
 A calm loop synth for jamming. Pick a mood, roll the dice, press play, and play
 along on guitar, piano or anything else. The loop repeats for as long as you
 like, gently changing on each pass so it never feels stuck.
 
-## 🎛️ New in 0.2.0
+## ✨ New in 0.3.0
 
-- **MIDI learn.** Right-click any control, choose **Learn MIDI**, then move a
-  knob or fader on your controller (for knobs, sliders and menus) or press a
-  pad, key or button (for Roll, Back, the locks, play / stop, the on / off
-  switches and the moods). Right-click again to see or forget an assignment.
-- **Kept on your computer**: map a controller once and it works in the app and
-  in every project.
-- **Rolls land on the next bar.** While the loop plays, Roll and Back wait for
-  the next bar line, so the change arrives in time. The dice glow while a roll
-  waits; press Roll again to roll again, or Back to call it off.
-- **Your DAW can press them too**: Roll, Back, Play / stop and the locks are
-  plugin parameters now, for automation or your DAW's own controller mapping.
-- A key or pad assigned to a control doesn't play a note; every other note
-  still plays over the loop. Projects saved with 0.1.0 open with their locks.
+- **Eight new recorded instruments**: a viola section, a cello section and a
+  solo cello; the Chinese **erhu**; the Vietnamese **đàn tranh** (the
+  guzheng's cousin); a **bowed psaltery**; a **medieval lyre**; and a
+  **Hungarian zither**. Each is blended with a synth partner like the rest.
+- **A modelled sitar**, with its buzzing bridge and strings that ring along.
+- **The Instruments panel.** Press **Instruments** at the top right and switch
+  any instrument on or off. Off, the dice never roll it and the layer menus
+  leave it out; a layer playing it changes at once. Your choices are kept on
+  your computer, for the app and every project.
+- Projects saved with earlier versions open with the sounds they were saved with.
 
 > **Early days.** The moods, sounds and controls are first drafts. Tell us what
 > you think. 🎧 [Hear the demos](https://github.com/metavillain/Sublyte#-listen),
@@ -51,10 +48,13 @@ Unzip it and open **READ ME FIRST.txt**. The short version:
 - **Roll a chord loop and its sounds**: 2 to 8 chords, 1, 2 or 4 bars each;
   click a chord to change it.
 - **Four layers**: soft chords, a low drone, a slow arpeggio and a floating
-  violin melody, each with its own switch, sound, volume, and quick
+  melody, each with its own switch, sound, volume, and quick
   Real / Synth and Tone knobs; each layer's light glows as it plays.
-- **Real recordings blended with synthesis**: string section, solo violin,
-  harp and upright piano, with pads, plucks, bells and a modelled *biwa*.
+- **Real recordings blended with synthesis**: string, viola and cello
+  sections, solo violin and cello, erhu, đàn tranh, bowed psaltery, medieval
+  lyre, Hungarian zither, harp and upright piano, with pads, plucks, bells and
+  a modelled *biwa* and *sitar*.
+- **Choose your instruments**: switch any of them off and the dice skip it.
 - **Locks and Back**: keep the chords or any sound while you roll the rest;
   undo a roll.
 - **Made for playing along**: each chord shows its notes, the scale's notes are
@@ -71,11 +71,16 @@ Unzip it and open **READ ME FIRST.txt**. The short version:
 
 ## Tested on every build
 
-133 automated checks (the dice, tuning of every recording and synth, loop
+214 automated checks (the dice, tuning of every recording and synth, loop
 seams, timing against the DAW's tempo, saving and re-opening, locks and Back,
-the moods and mood knobs, rolls landing on the bar to the sample, MIDI learn)
+the moods and mood knobs, rolls landing on the bar to the sample, MIDI learn,
+every rule of the Instruments panel)
 through the real plugin · [pluginval](https://github.com/Tracktion/pluginval)
 at its strictest level · Apple's `auval` on Mac.
 
-Recordings: [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE)
-by Versilian Studios, public domain. Sublyte is free software (GNU AGPLv3).
+Recordings, all public domain (CC0):
+[VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) and the
+[Versilian Community Sample Library](https://github.com/sgossner/VCSL) by
+Versilian Studios, and from the [sfzinstruments](https://github.com/sfzinstruments)
+collection the Karoryfer x bigcat cello, the Aliexpress erhu, Cithara Barbarica
+and the Hungarian zither. Sublyte is free software (GNU AGPLv3).
