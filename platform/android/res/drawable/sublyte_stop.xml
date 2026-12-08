@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stop, in the app's moonlight accent (src/plugin/Theme.h: accent) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="#FFA8BDF5" android:pathData="M7.5,7.5 H16.5 V16.5 H7.5 Z" />
+</vector>

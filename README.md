@@ -55,7 +55,9 @@ it never feels stuck.
   iPhone / iPad app with an AUv3 plugin for music apps like GarageBand and AUM.
   Held sideways and laid out for fingers: the loop on one page, a swipe to the
   layers and the mix; press and hold a control for its MIDI menu. A tablet gets
-  the full window.
+  the full window. On Android, **home-screen widgets**, one per mood, roll and
+  play without opening Sublyte, and the loop keeps playing when you leave, with
+  a notification.
 
 ## 🎧 Listen
 
@@ -89,7 +91,7 @@ Download the zip for your computer, unzip it, and open *READ ME FIRST.txt*. No o
 
 **Android:** open the APK on the phone and allow your browser or file app to
 install apps when it asks (Android calls them "unknown apps"). Sublyte asks for
-no permissions. Not on Google Play yet. **iPhone and iPad** cannot install from
+nothing. Not on Google Play yet. **iPhone and iPad** cannot install from
 a download page: until Sublyte is on the App Store, build it with Xcode (below).
 
 Newer versions, when there are some, are always at

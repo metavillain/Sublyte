@@ -21,6 +21,7 @@
 #include "../src/plugin/Parameters.h"
 #include "../src/plugin/PluginEditor.h"
 #include "../src/plugin/PluginProcessor.h"
+#include "../src/plugin/QuickControls.h"
 #include "../src/plugin/SampleBank.h"
 
 #include <iostream>
@@ -1972,6 +1973,73 @@ std::vector<float> renderPlugin (AudioPluginInstance& p, TestPlayHead& ph, doubl
     return out;
 }
 
+// rules.md "Home-screen widget and playing in the background": the buttons of
+// the Android widget and notification (src/plugin/QuickControls.h, which the
+// phone calls). Android itself is tested on CI's emulator.
+void testWidget()
+{
+    section ("The home-screen widget's buttons");
+    using quick::Action;
+    using Waiting = SublyteProcessor::Waiting;
+    const int calm = 0, dreamy = 2, dark = 4;
+    auto near = [] (float a, double b) { return std::abs (a - (float) b) < 0.01f; };
+
+    // Play on a mood's widget, then Stop on another one
+    {
+        auto p = std::make_unique<SublyteProcessor>();
+        quick::press (*p, Action::play, dreamy);
+        check (p->currentLoop().mood == dreamy && near (plainOf (*p, ids::tempo), sub::mood (dreamy).tempo) && p->isOwnTransportPlaying(),
+               "Play on a widget switches to its mood (with its tempo, as the mood button does) and plays");
+        check (quick::playingMood (*p) == dreamy, "... so that widget shows Stop, and no other one does");
+        setPlainOf (*p, ids::key, 7.0f);
+        check (quick::nowPlaying (*p) == String (CharPointer_UTF8 ("Dreamy \xc2\xb7 G lydian")),
+               "the notification says the mood and the key", quick::nowPlaying (*p));
+        quick::press (*p, Action::stop, calm);
+        check (! p->isOwnTransportPlaying() && quick::playingMood (*p) == -1 && p->currentLoop().mood == dreamy,
+               "Stop stops whatever plays, from any mood's widget, and changes nothing else");
+    }
+
+    // Roll while stopped
+    {
+        auto p = std::make_unique<SublyteProcessor>();
+        const auto before = p->currentLoop();
+        quick::press (*p, Action::roll, dark);
+        check (p->currentLoop().mood == dark && p->currentLoop().seed != before.seed && p->canGoBack()
+                   && p->waiting() == Waiting::nothing && ! p->isOwnTransportPlaying(),
+               "Roll while stopped: the widget's mood, and a new loop at once, without a sound");
+        setPlainOf (*p, ids::tempo, 90.0f);
+        const auto rolled = p->currentLoop();
+        quick::press (*p, Action::roll, dark);
+        check (near (plainOf (*p, ids::tempo), 90.0) && p->currentLoop().seed != rolled.seed,
+               "Roll on the widget of the mood Sublyte is in keeps your tempo, and rolls");
+        quick::press (*p, Action::play, 99);
+        check (p->isOwnTransportPlaying() && p->currentLoop().mood == dark,
+               "a mood that does not exist: Play plays the mood Sublyte is in");
+    }
+
+    // Play on another mood's widget while the loop plays: as pressing that mood in the app
+    {
+        Player ref, pressed;
+        for (auto* x : { &ref, &pressed }) { x->start(); x->blocks (300); }
+        ref.p->applyMood (dark);
+        quick::press (*pressed.p, Action::play, dark);
+        for (auto* x : { &ref, &pressed }) x->blocks (300);
+        check (pressed.p->isOwnTransportPlaying() && pressed.p->currentLoop().mood == dark && firstDifference (ref.out, pressed.out) < 0,
+               "Play on another mood's widget while the loop plays: it plays on in that mood, without starting over",
+               "first difference at sample " + String (firstDifference (ref.out, pressed.out)));
+    }
+
+    // The notification's Roll, while the loop plays
+    {
+        Player x;
+        x.start();
+        x.blocks (50);
+        quick::press (*x.p, Action::roll, quick::currentMood);
+        check (x.p->waiting() == Waiting::roll && x.p->currentLoop().mood == calm && quick::playingMood (*x.p) == calm,
+               "the notification's Roll, while the loop plays: in the mood that plays, landing on the next bar");
+    }
+}
+
 void testPlugin (const String& path)
 {
     section ("The built plugin: " + File (path).getFileName());
@@ -2350,9 +2418,10 @@ int main (int argc, char* argv[])
     if (mode == "--store") return storePictures (File::getCurrentWorkingDirectory().getChildFile (arg.isNotEmpty() ? arg : "docs/play-store/pictures"),
                                                 File::getCurrentWorkingDirectory().getChildFile ("assets/icon/icon.png"));
     if (mode == "--demo") return demos (File::getCurrentWorkingDirectory().getChildFile (arg.isNotEmpty() ? arg : "demos"));
-    if (mode == "--phone-test")   // the fast loop for the phone layout
+    if (mode == "--phone-test")   // the fast loop for the phone layout and the widget's buttons
     {
         testPhone();
+        testWidget();
         std::cout << "\n" << passes << " passed, " << failures << " failed\n";
         return failures;
     }
@@ -2378,6 +2447,7 @@ int main (int argc, char* argv[])
         testLearnUi();
         testInstruments();
         testPhone();
+        testWidget();
         if (mode == "--test")
         {
             if (arg.isEmpty()) check (false, "--test needs the path of the built plugin");

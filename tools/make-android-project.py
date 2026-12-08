@@ -11,7 +11,14 @@ nothing to keep in step by hand. CI runs it, then
     cd android/Builds/Android && ./gradlew assembleRelease_Release
 
 android/ is generated and never committed (CLAUDE.md, Toolchain).
-rules.md "Phones and tablets": held sideways, no permissions, id com.sublyte.sublyte.
+rules.md "Phones and tablets": held sideways, asks for nothing, id com.sublyte.sublyte.
+
+rules.md "Home-screen widget and playing in the background": the app's own
+JUCEApplication (src/android/SublyteAndroid.cpp), its Java side
+(platform/android/java) and resources (platform/android/res), and what this
+script writes from the moods in src/engine/Theory.cpp into android/generated:
+one widget per mood for Android's widget list (MoodWidgets.java, the widget
+descriptions and their previews).
 
     python3 tools/make-android-project.py
 """
@@ -59,7 +66,8 @@ description = cmake_value(r'DESCRIPTION "([^"]+)"', "DESCRIPTION")
 if cmake_value(r"BUNDLE_ID ([\w.]+)", "BUNDLE_ID") != BUNDLE_ID:
     sys.exit("make-android-project: BUNDLE_ID in CMakeLists.txt differs from this script's")
 
-sources = cmake_list("SUBLYTE_ENGINE_SOURCES") + cmake_list("SUBLYTE_PLUGIN_SOURCES")
+sources = (cmake_list("SUBLYTE_ENGINE_SOURCES") + cmake_list("SUBLYTE_PLUGIN_SOURCES")
+           + sorted(str(p.relative_to(ROOT)).replace("\\", "/") for p in (ROOT / "src" / "android").glob("*.cpp")))
 headers = sorted(str(p.relative_to(ROOT)).replace("\\", "/") for p in (ROOT / "src").rglob("*.h"))
 options = dict(item.split("=", 1) for item in cmake_list("SUBLYTE_JUCE_OPTIONS"))
 options.pop("JUCE_USE_WINDOWS_MEDIA_FORMAT", None)   # Windows only
@@ -77,6 +85,86 @@ for icon in ("assets/icon/icon.png", "assets/icon/icon-small.png",
              "assets/icon/android/res/drawable-nodpi/sublyte_icon_background.png"):
     if not (ROOT / icon).is_file():
         sys.exit(f"make-android-project: {icon} is missing")
+
+# The moods, in their permanent order (the "mood" parameter stores the index,
+# and widget N is mood N's on people's home screens: append only).
+THEORY = (ROOT / "src" / "engine" / "Theory.cpp").read_text(encoding="utf-8")
+table = re.search(r"const Mood moods\[numMoods\] = \{(.*?)\n\};", THEORY, re.S)
+moods = re.findall(r'^\s*\{\s*"([^"]+)",', table.group(1), re.M) if table else []
+num_moods = int(re.search(r"constexpr int numMoods = (\d+);",
+                          (ROOT / "src" / "engine" / "Theory.h").read_text(encoding="utf-8")).group(1))
+if len(moods) != num_moods:
+    sys.exit(f"make-android-project: found {len(moods)} moods in Theory.cpp, numMoods is {num_moods}")
+
+PLATFORM = ROOT / "platform" / "android"
+for part in ("java/com/sublyte/sublyte/SublyteApp.java", "res/layout/sublyte_widget.xml", "res/drawable/sublyte_notification.xml"):
+    if not (PLATFORM / part).is_file():
+        sys.exit(f"make-android-project: platform/android/{part} is missing")
+
+
+def write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+GENERATED = ROOT / "android" / "generated"
+NOTICE = "Written by tools/make-android-project.py from src/engine/Theory.cpp: do not edit, re-run it."
+write(GENERATED / "java" / "com" / "sublyte" / "sublyte" / "MoodWidgets.java",
+      "package com.sublyte.sublyte;\n\n"
+      f"// {NOTICE}\n"
+      "// One widget per mood in Android's widget list; the class names are\n"
+      "// permanent (widgets on home screens name them).\n"
+      "public final class MoodWidgets\n{\n"
+      "    static final String[] NAMES = { " + ", ".join(f'"{m}"' for m in moods) + " };\n\n"
+      + "".join(f"    public static final class Mood{i} extends MoodWidget {{ public Mood{i}() {{ super ({i}); }} }}\n"
+                for i in range(len(moods)))
+      + "\n    static final Class<?>[] CLASSES = { " + ", ".join(f"Mood{i}.class" for i in range(len(moods))) + " };\n\n"
+      "    private MoodWidgets() {}\n}\n")
+write(GENERATED / "res" / "values" / "sublyte_moods.xml",
+      '<?xml version="1.0" encoding="utf-8"?>\n'
+      f"<!-- {NOTICE} -->\n<resources>\n"
+      + "".join(f'    <string name="sublyte_mood_{i}">{m}</string>\n'
+                f'    <string name="sublyte_widget_about_{i}">Roll and play {m} from your home screen</string>\n'
+                for i, m in enumerate(moods))
+      + "</resources>\n")
+widget_layout = (PLATFORM / "res" / "layout" / "sublyte_widget.xml").read_text(encoding="utf-8")
+if widget_layout.count("@string/sublyte_mood_0") != 1:
+    sys.exit("make-android-project: sublyte_widget.xml should name the mood once, as @string/sublyte_mood_0")
+for i in range(len(moods)):
+    # the preview in the widget list: the widget itself, naming its mood
+    write(GENERATED / "res" / "layout" / f"sublyte_widget_preview_{i}.xml",
+          widget_layout.replace("@string/sublyte_mood_0", f"@string/sublyte_mood_{i}"))
+    # three cells by one; it can grow sideways
+    write(GENERATED / "res" / "xml" / f"sublyte_widget_mood{i}.xml",
+          '<?xml version="1.0" encoding="utf-8"?>\n'
+          f"<!-- {NOTICE} -->\n"
+          '<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"\n'
+          '    android:minWidth="180dp" android:minHeight="40dp"\n'
+          '    android:minResizeWidth="180dp" android:resizeMode="horizontal"\n'
+          '    android:targetCellWidth="3" android:targetCellHeight="1"\n'
+          '    android:updatePeriodMillis="0" android:widgetCategory="home_screen"\n'
+          '    android:initialLayout="@layout/sublyte_widget"\n'
+          f'    android:previewLayout="@layout/sublyte_widget_preview_{i}"\n'
+          f'    android:description="@string/sublyte_widget_about_{i}" />\n')
+
+# Merged by the Projucer into the manifest it writes (its activity and
+# application go into this <application>). Playing in the background: a
+# foreground service of the "media playback" kind and the two permissions it
+# needs, which Android grants at install without asking.
+manifest = ['<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
+            '  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>',
+            '  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>',
+            "  <application>",
+            '    <service android:name="com.sublyte.sublyte.SublytePlayer" android:exported="false"'
+            ' android:foregroundServiceType="mediaPlayback"/>',
+            '    <receiver android:name="com.sublyte.sublyte.SublyteControls" android:exported="false"/>']
+for i in range(len(moods)):
+    manifest += [f'    <receiver android:name="com.sublyte.sublyte.MoodWidgets$Mood{i}"'
+                 f' android:label="@string/sublyte_mood_{i}" android:exported="false">',
+                 '      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>',
+                 f'      <meta-data android:name="android.appwidget.provider" android:resource="@xml/sublyte_widget_mood{i}"/>',
+                 "    </receiver>"]
+manifest += ["  </application>", "</manifest>"]
 
 lines = []
 add = lines.append
@@ -100,6 +188,7 @@ add(f'              pluginManufacturerCode="{manufacturer_code}" pluginCode="{pl
 add('              pluginCharacteristicsValue="pluginIsSynth,pluginWantsMidiIn"')
 add('              cppLanguageStandard="20" addUsingNamespaceToJuceHeader="0" useAppConfig="0"')
 add('              binaryDataNamespace="SublyteData" includeBinaryInJuceHeader="0"')
+add('              defines="JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1"')
 add('              jucerFormatVersion="1">')
 add('  <MAINGROUP id="SbG001" name="Sublyte">')
 add('    <GROUP id="SbG002" name="src">')
@@ -121,10 +210,16 @@ for module in MODULES:
     add(f'    <MODULE id="{module}" showAllCode="1"/>')
 add("  </MODULES>")
 add("  <EXPORTFORMATS>")
-# Sideways only; no permissions at all (no internet, storage, microphone, Bluetooth or notifications)
+# Sideways only; asks for nothing (no internet, storage, microphone, Bluetooth
+# or notification permission): only the two above, granted at install
 add(f'    <ANDROIDSTUDIO targetFolder="Builds/Android" androidMinimumSDK="24" androidTargetSDK="36"')
 add(f'                   androidScreenOrientation="landscape" androidVersionCode="{version_code}"')
-add('                   bigIcon="SbIcon" smallIcon="SbIcoS" androidAdditionalResourceFolders="../assets/icon/android/res"')
+add('                   bigIcon="SbIcon" smallIcon="SbIcoS"')
+add("                   androidAdditionalResourceFolders="
+    + quoteattr("../assets/icon/android/res\n../platform/android/res\ngenerated/res"))
+add("                   androidAdditionalJavaFolders=" + quoteattr("../platform/android/java\ngenerated/java"))
+add('                   androidCustomApplicationClass="com.sublyte.sublyte.SublyteApp"')
+add("                   androidManifestCustomXmlElements=" + quoteattr("\n".join(manifest)))
 add('                   microphonePermissionNeeded="0" cameraPermissionNeeded="0" androidInternetNeeded="0"')
 add('                   androidBluetoothScanNeeded="0" androidBluetoothAdvertiseNeeded="0" androidBluetoothConnectNeeded="0"')
 add('                   androidReadMediaAudioPermission="0" androidReadMediaImagesPermission="0"')
