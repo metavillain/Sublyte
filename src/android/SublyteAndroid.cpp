@@ -54,6 +54,7 @@ public:
     void press (int action, int mood)
     {
         if (action < (int) quick::Action::roll || action > (int) quick::Action::stop) return;
+        logLine (("press: action " + juce::String (action) + ", mood " + juce::String (mood)).toRawUTF8());
         quick::press (processor(), (quick::Action) action, mood);
         save();
         report (true);

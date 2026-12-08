@@ -41,12 +41,24 @@ notification_text() {
     adb shell dumpsys notification --noredact | tr -d '\r' \
         | awk -v p="pkg=$pkg" 'index($0, p) { found = 1 } found && /android.text=/ { print; exit }'
 }
+notification_says() { notification_text | grep -q "$1"; }
 session_active() { adb shell dumpsys media_session | tr -d '\r' | grep -A15 "package=$pkg" | grep -q "active=true"; }
 sublyte_log() { adb logcat -d -s Sublyte:I | tr -d '\r'; }
+# within <seconds> <command...>: true once the command is, checked every second
+within() {
+    local secs="$1" i
+    shift
+    for ((i = 0; i < secs; i++)); do
+        "$@" && return 0
+        sleep 1
+    done
+    "$@"
+}
 
 adb root > /dev/null
 sleep 3
 adb wait-for-device
+adb logcat -G 16M   # room for the whole test's log, printed if a check fails
 mkdir -p dist
 
 echo "--- Play on the Dreamy widget, with Sublyte closed"
@@ -69,8 +81,8 @@ adb shell cmd statusbar collapse
 
 echo "--- Play on the Dark widget while Dreamy plays"
 play 4
-sleep 4
-check 'notification_text | grep -q "Dark"' "the playing loop switches to Dark"
+check 'within 10 notification_says "Dark"' "the playing loop switches to Dark"
+echo "notification: $(notification_text)"
 
 echo "--- Sublyte opened while the loop plays"
 activity="$(adb shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$pkg" | tr -d '\r' | tail -1)"
@@ -81,7 +93,7 @@ check '[ "$(pid_now)" = "$pid" ]' "the app opens in the process that plays"
 sublyte_log
 check '[ "$(sublyte_log | grep -c "engine made")" = 1 ] && [ "$(sublyte_log | grep -c "window opened")" = 1 ]' \
       "the window and the widget share one engine (made once)"
-uid="$(adb shell dumpsys package "$pkg" | tr -d '\r' | sed -n 's/.*userId=\([0-9]*\).*/\1/p' | head -1)"
+uid="$(adb shell pm list packages -U "$pkg" | tr -d '\r' | sed -n 's/.*uid:\([0-9]*\).*/\1/p' | head -1)"
 echo "audio players of uid $uid:"
 adb shell dumpsys audio | tr -d '\r' | grep "u/pid:$uid/" || true
 check playing_service "it is still playing"
@@ -117,8 +129,12 @@ stop -1
 sleep 3
 
 if [ "$fails" -gt 0 ]; then
-    echo "--- Sublyte's log, and Android's about Sublyte:"
-    adb logcat -d -v threadtime | grep -E "Sublyte|sublyte|AndroidRuntime|ActivityManager" | tail -150 || true
+    echo "--- Sublyte's own log, with any Java errors:"
+    adb logcat -d -v threadtime -s Sublyte:V AndroidRuntime:E System.err:W | tr -d '\r' || true
+    echo "--- Android's notification service about Sublyte:"
+    adb logcat -d -v threadtime | tr -d '\r' | grep -E "NotificationService|NotificationManager" | grep -i "sublyte" | tail -40 || true
+    echo "--- Android's other lines about Sublyte (the last 80):"
+    adb logcat -d -v threadtime | tr -d '\r' | grep -E "Sublyte|sublyte|AndroidRuntime|ActivityManager" | tail -80 || true
     echo "FAIL: $fails widget check(s) failed"
     exit 1
 fi

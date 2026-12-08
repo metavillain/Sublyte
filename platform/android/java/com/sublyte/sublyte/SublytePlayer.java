@@ -15,6 +15,7 @@ import android.media.session.PlaybackState;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.util.Log;
 
 // rules.md "Home-screen widget and playing in the background": while the loop
 // plays, this foreground service keeps Sublyte playing wherever you go, with
@@ -128,6 +129,7 @@ public final class SublytePlayer extends Service
         Notification n = notification();
         if (Build.VERSION.SDK_INT >= 29) startForeground (NOTIFICATION, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
         else startForeground (NOTIFICATION, n);
+        Log.i (SublyteBridge.TAG, "notification: \"" + SublyteBridge.nowPlaying + "\"");
     }
 
     private void finish()

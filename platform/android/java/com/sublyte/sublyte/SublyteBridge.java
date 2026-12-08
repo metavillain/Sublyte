@@ -1,6 +1,7 @@
 package com.sublyte.sublyte;
 
 import android.content.Context;
+import android.util.Log;
 
 // rules.md "Home-screen widget and playing in the background": the calls
 // between the Java side (the widgets, the notification and its service) and
@@ -30,14 +31,22 @@ final class SublyteBridge
         nativePress (action, mood);
     }
 
-    // From the engine: what plays changed (or a button was pressed).
+    // From the engine: what plays changed (or a button was pressed). Called
+    // from C++, which can't report a Java exception: one is logged here, and a
+    // widget that fails to update can't keep the notification from following.
     static void onState (int mood, String text)
     {
         playingMood = mood;
         nowPlaying = text;
-        MoodWidget.updateAll (app);
-        SublytePlayer.follow (app, mood >= 0);
+        Log.i (TAG, "state: mood " + mood + ", \"" + text + "\"");
+        try { MoodWidget.updateAll (app); }
+        catch (RuntimeException e) { Log.e (TAG, "the widgets did not update", e); }
+        try { SublytePlayer.follow (app, mood >= 0); }
+        catch (RuntimeException e) { Log.e (TAG, "the notification did not follow", e); }
     }
+
+    // bin/android-widget-test.sh reads this tag ("adb logcat -s Sublyte")
+    static final String TAG = "Sublyte";
 
     private static native void nativeStart();
     private static native void nativePress (int action, int mood);
