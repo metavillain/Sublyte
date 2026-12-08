@@ -234,6 +234,19 @@ jobs:
           fi
           echo "PASS: no permissions"
 
+      - name: The launcher icon fills its shape (an adaptive icon)
+        run: |
+          aapt="$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -1)"
+          apk="$(ls dist/Sublyte-*-Android.apk)"
+          # one entry per density; Android 8+ uses the any-density one, an <adaptive-icon>
+          found=0
+          for icon in $("$aapt" dump badging "$apk" | sed -n "s/^application-icon-[0-9]*:'\(.*\)'/\1/p" | sort -u); do
+            echo "icon: $icon"
+            if "$aapt" dump xmltree --file "$icon" "$apk" 2>/dev/null | grep -q "adaptive-icon"; then found=1; fi
+          done
+          [ "$found" = 1 ] || { echo "FAIL: no adaptive icon in the APK"; exit 1; }
+          echo "PASS: adaptive icon"
+
       - name: Enable hardware acceleration for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

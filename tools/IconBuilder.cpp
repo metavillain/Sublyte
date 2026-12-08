@@ -2,6 +2,9 @@
 //   <out>/icon.png        1024 px, the detailed icon (CMake ICON_BIG: the Mac .icns, large Windows sizes)
 //   <out>/icon-small.png  128 px, the simple icon   (CMake ICON_SMALL: small Windows sizes)
 //   <out>/Sublyte.ico     16..256 px, each size drawn at that size
+//   <out>/android/res     Android's adaptive icon: the tile as a background layer
+//                         that fills the launcher's shape, the loop as the layer
+//                         on top (rules.md "Phones and tablets")
 // Run by bin\check.ps1 -Icon; its output is committed.
 //
 // The look (rules.md "Look" and "App icon"): the night-blue tile of the app,
@@ -13,8 +16,10 @@
 
 #include <juce_graphics/juce_graphics.h>
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <utility>
 
 namespace
 {
@@ -47,9 +52,11 @@ double tileDistance (double x, double y, const Style& s)
 }
 
 // One sample: the colour and how much of the tile covers it. x, y in 0..1.
-Rgb shade (double x, double y, const Style& s, double& coverage)
+// fullBleed: the tile has no edge (Android's background layer); withLoop: false
+// for the tile alone, without the ring and the playhead.
+Rgb shade (double x, double y, const Style& s, double& coverage, bool withLoop = true, bool fullBleed = false)
 {
-    coverage = tileDistance (x, y, s) <= 0.0 ? 1.0 : 0.0;
+    coverage = fullBleed || tileDistance (x, y, s) <= 0.0 ? 1.0 : 0.0;
     const double size = 1.0 - 2.0 * s.margin;           // the tile's width
     const double u = (x - 0.5) / size, v = (y - 0.5) / size;   // -0.5..0.5 across the tile
     Rgb c = mix (tileTop, tileBottom, std::clamp (v + 0.5, 0.0, 1.0));
@@ -69,6 +76,8 @@ Rgb shade (double x, double y, const Style& s, double& coverage)
             c = add (c, starlight, st.light * std::exp (-d2 / (st.size * st.size)));
         }
     }
+
+    if (! withLoop) return { std::min (c.r, 1.0), std::min (c.g, 1.0), std::min (c.b, 1.0) };
 
     // the loop: angle clockwise from 12 o'clock; the playhead at half past one
     const double head = 0.25 * pi;
@@ -122,6 +131,48 @@ juce::Image render (int px, const Style& s)
     return image;
 }
 
+// Android's adaptive icon, two 108 dp layers of which a launcher shows the middle
+// 72 dp, cut to its own shape (a circle, a squircle...). The tile becomes the
+// background, filling the shape to its edge; the loop the foreground. The
+// foreground's colour and opacity are worked out so that, laid over the
+// background, they give exactly the full icon.
+void renderAndroidLayers (int px, juce::Image& background, juce::Image& foreground)
+{
+    Style s = detailed;
+    s.margin = (108.0 - 72.0) / 2.0 / 108.0;   // the tile is the 72 dp a launcher shows
+    background = juce::Image (juce::Image::RGB, px, px, true, juce::SoftwareImageType());
+    foreground = juce::Image (juce::Image::ARGB, px, px, true, juce::SoftwareImageType());
+    constexpr int ss = 4;
+    auto channel = [] (double v) { return (juce::uint8) juce::jlimit (0, 255, (int) std::lround (v * 255.0)); };
+    for (int y = 0; y < px; ++y)
+        for (int x = 0; x < px; ++x)
+        {
+            Rgb tile, full;
+            double cover = 0.0;
+            for (int j = 0; j < ss; ++j)
+                for (int i = 0; i < ss; ++i)
+                {
+                    const double u = (x + (i + 0.5) / ss) / px, v = (y + (j + 0.5) / ss) / px;
+                    tile = add (tile, shade (u, v, s, cover, false, true), 1.0 / (ss * ss));
+                    full = add (full, shade (u, v, s, cover, true, true), 1.0 / (ss * ss));
+                }
+            background.setPixelAt (x, y, juce::Colour (channel (tile.r), channel (tile.g), channel (tile.b)));
+
+            // the least opacity a colour in 0..1 needs to turn the tile into the full icon
+            double alpha = 0.0;
+            for (auto [b, c] : { std::pair { tile.r, full.r }, std::pair { tile.g, full.g }, std::pair { tile.b, full.b } })
+            {
+                if (c > b + 1e-9) alpha = std::max (alpha, (c - b) / std::max (1e-9, 1.0 - b));
+                if (c < b - 1e-9) alpha = std::max (alpha, (b - c) / std::max (1e-9, b));
+            }
+            alpha = std::min (alpha, 1.0);
+            if (alpha < 0.5 / 255.0) continue;
+            auto over = [alpha] (double b, double c) { return std::clamp (b + (c - b) / alpha, 0.0, 1.0); };
+            foreground.setPixelAt (x, y, juce::Colour (channel (over (tile.r, full.r)), channel (over (tile.g, full.g)),
+                                                       channel (over (tile.b, full.b)), channel (alpha)));
+        }
+}
+
 juce::MemoryBlock png (const juce::Image& image)
 {
     juce::MemoryOutputStream out;
@@ -132,6 +183,7 @@ juce::MemoryBlock png (const juce::Image& image)
 bool writeFile (const juce::File& file, const juce::MemoryBlock& data)
 {
     file.deleteFile();
+    file.getParentDirectory().createDirectory();
     const bool ok = file.replaceWithData (data.getData(), data.getSize());
     std::cout << (ok ? "  wrote " : "  FAILED ") << file.getFullPathName() << " (" << data.getSize() << " bytes)\n";
     return ok;
@@ -209,6 +261,32 @@ int main (int argc, char* argv[])
         sizes.emplace_back (size, size >= 256 ? png (image) : bitmap (image));
     }
     ok = writeFile (dir.getChildFile ("Sublyte.ico"), ico (sizes)) && ok;
-    std::cout << (ok ? "icon: 3 files written" : "icon: FAILED") << "\n";
+
+    // Android: the layers at 432 px (108 dp at the highest density), and the
+    // icon that puts them together (Android 8+; Android 13+ also tints the loop
+    // alone for themed icons). The Projucer's own icon.png stays for Android 7.
+    const auto res = dir.getChildFile ("android/res");
+    juce::Image background, foreground;
+    renderAndroidLayers (432, background, foreground);
+    ok = writeFile (res.getChildFile ("drawable-nodpi/sublyte_icon_background.png"), png (background)) && ok;
+    ok = writeFile (res.getChildFile ("drawable-nodpi/sublyte_icon_foreground.png"), png (foreground)) && ok;
+    auto adaptive = [] (bool themed)
+    {
+        juce::String xml;
+        xml << "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+            << "<!-- Written by tools/IconBuilder.cpp -->\n"
+            << "<adaptive-icon xmlns:android=\"http://schemas.android.com/apk/res/android\">\n"
+            << "    <background android:drawable=\"@drawable/sublyte_icon_background\"/>\n"
+            << "    <foreground android:drawable=\"@drawable/sublyte_icon_foreground\"/>\n";
+        if (themed) xml << "    <monochrome android:drawable=\"@drawable/sublyte_icon_foreground\"/>\n";
+        xml << "</adaptive-icon>\n";
+        juce::MemoryBlock block;
+        block.append (xml.toRawUTF8(), xml.getNumBytesAsUTF8());
+        return block;
+    };
+    // named "icon", as the Projucer's manifest calls the app's icon
+    ok = writeFile (res.getChildFile ("drawable-anydpi-v26/icon.xml"), adaptive (false)) && ok;
+    ok = writeFile (res.getChildFile ("drawable-anydpi-v33/icon.xml"), adaptive (true)) && ok;
+    std::cout << (ok ? "icon: 7 files written" : "icon: FAILED") << "\n";
     return ok ? 0 : 1;
 }

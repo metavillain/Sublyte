@@ -69,7 +69,12 @@ samples = ["assets/samples/manifest.txt"] + sorted(
     f"assets/samples/{p.name}" for p in samples_dir.glob("*.ogg"))
 if len(samples) < 2:
     sys.exit("make-android-project: no recordings in assets/samples")
-for icon in ("assets/icon/icon.png", "assets/icon/icon-small.png"):
+# The Projucer's icon.png (Android 7), and the adaptive icon that fills the
+# launcher's shape on Android 8+ (both drawn by tools/IconBuilder.cpp)
+for icon in ("assets/icon/icon.png", "assets/icon/icon-small.png",
+             "assets/icon/android/res/drawable-anydpi-v26/icon.xml",
+             "assets/icon/android/res/drawable-nodpi/sublyte_icon_foreground.png",
+             "assets/icon/android/res/drawable-nodpi/sublyte_icon_background.png"):
     if not (ROOT / icon).is_file():
         sys.exit(f"make-android-project: {icon} is missing")
 
@@ -119,7 +124,7 @@ add("  <EXPORTFORMATS>")
 # Sideways only; no permissions at all (no internet, storage, microphone, Bluetooth or notifications)
 add(f'    <ANDROIDSTUDIO targetFolder="Builds/Android" androidMinimumSDK="24" androidTargetSDK="36"')
 add(f'                   androidScreenOrientation="landscape" androidVersionCode="{version_code}"')
-add('                   bigIcon="SbIcon" smallIcon="SbIcoS"')
+add('                   bigIcon="SbIcon" smallIcon="SbIcoS" androidAdditionalResourceFolders="../assets/icon/android/res"')
 add('                   microphonePermissionNeeded="0" cameraPermissionNeeded="0" androidInternetNeeded="0"')
 add('                   androidBluetoothScanNeeded="0" androidBluetoothAdvertiseNeeded="0" androidBluetoothConnectNeeded="0"')
 add('                   androidReadMediaAudioPermission="0" androidReadMediaImagesPermission="0"')

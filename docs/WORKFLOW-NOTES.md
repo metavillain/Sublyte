@@ -130,6 +130,9 @@ Not automated: taste and balance, real-DAW behaviour, how the keyboard feels.
 - **JUCE draws an image at the opacity of the last colour set**: after a faint
   star, the feature graphic's icon came out at a tenth. `setOpacity (1.0f)`
   first.
+- **`android/` in `.gitignore` matched `assets/icon/android/` too**: a folder rule
+  without a leading slash ignores that name at every depth, so the new icon
+  layers never showed in `git status`. Anchor generated folders: `/android/`.
 - **Decoding 189 recordings took 1.2 s** on the first prepare, one by one. They
   decode on every core now (about 0.35 s), in the manifest's order.
 
