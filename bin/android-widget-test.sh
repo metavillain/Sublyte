@@ -15,6 +15,7 @@
 # a test can't drive reliably. Screenshots go to dist/.
 #
 #   bash bin/android-widget-test.sh
+#   bash bin/android-widget-test.sh --self-test   # its checks can fail (no emulator)
 set -uo pipefail
 
 pkg="com.sublyte.sublyte"
@@ -77,6 +78,78 @@ within() {
     done
     "$@"
 }
+
+# --self-test: the helpers above, unmodified, against a stand-in adb that serves
+# dumps as long as Android's (so a pipe that stops reading early would be cut
+# off), and an adb that fails. Every verdict must be right. No emulator needed.
+self_test() {
+    local adb_fails=0 notification="" services="" session="" log="" wrong=0
+    filler() { seq 1 200000 | sed 's/^/    filler line /'; }
+    adb() {
+        [ "$adb_fails" = 1 ] && return 1
+        case "$*" in
+            "shell dumpsys notification --noredact")
+                printf 'Current Notification Manager state\r\n  Notification List:\r\n'
+                if [ -n "$notification" ]; then
+                    printf '    NotificationRecord(0x1: pkg=%s user=0 id=1)\r\n' "$pkg"
+                    printf '        android.title=String (Sublyte)\r\n        android.text=String (%s)\r\n' "$notification"
+                fi
+                filler ;;
+            "shell dumpsys activity services $pkg")
+                printf 'ACTIVITY MANAGER SERVICES (dumpsys activity services)\r\n%s\r\n' "$services"
+                filler ;;
+            "shell dumpsys media_session")
+                printf 'MEDIA SESSION SERVICE\r\n      package=%s\r\n      active=%s\r\n' "$pkg" "$session"
+                filler ;;
+            "logcat -d -s Sublyte:I") printf '%s\r\n' "$log"; filler ;;
+            *) return 0 ;;
+        esac
+    }
+    expect() {   # expect <true|false> <what> <command...>
+        local want="$1" what="$2" got=true
+        shift 2
+        "$@" > /dev/null 2>&1 || got=false
+        if [ "$got" = "$want" ]; then echo "right: $what is $got"
+        else echo "WRONG: $what is $got"; wrong=$((wrong + 1)); fi
+    }
+
+    notification="Dark · D minor"
+    expect true  "the notification says Dark, while it does" within 1 notification_says "Dark"
+    expect false "... says Dreamy" notification_says "Dreamy"
+    expect false "... is gone" no_notification
+    notification=""
+    expect false "no notification says Dark" notification_says "Dark"
+    expect true  "no notification is gone" no_notification
+    services="  * ServiceRecord{ $pkg/.SublytePlayer} isForeground=true foregroundId=1"
+    expect true  "playing: playing_service" playing_service
+    expect false "playing: not_playing_service" not_playing_service
+    services="  (nothing)"
+    expect false "stopped: playing_service" playing_service
+    expect true  "stopped: not_playing_service" not_playing_service
+    session=true
+    expect true  "an active session" session_active
+    session=false
+    expect false "an inactive session" session_active
+    log="I Sublyte : audio output let go"
+    expect true  "the log says it let go, while it does" log_says "audio output let go"
+    log="I Sublyte : engine made"
+    expect false "... while it doesn't" log_says "audio output let go"
+    adb_fails=1
+    expect false "adb failing: playing_service" playing_service
+    expect false "adb failing: not_playing_service" not_playing_service
+    expect false "adb failing: no_notification" no_notification
+    expect false "adb failing: notification_says" notification_says "Dark"
+    expect false "adb failing: session_active" session_active
+    expect false "adb failing: log_says" log_says "engine made"
+
+    unset -f adb filler expect
+    if [ "$wrong" -gt 0 ]; then echo "FAIL: $wrong wrong verdict(s)"; return 1; fi
+    echo "PASS: every helper gives the right verdict"
+}
+if [ "${1:-}" = "--self-test" ]; then
+    self_test
+    exit $?
+fi
 
 adb root > /dev/null
 sleep 3
