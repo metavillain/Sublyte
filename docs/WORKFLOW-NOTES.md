@@ -28,6 +28,8 @@ work.
 | Rolling sounds | never Blank Synth, never the same sound, deterministic, every finished sound reachable; unlocked layers change and arrive as made; locked layers keep sound and tweaks; locked chords stay; Back restores chords, sounds and knobs, 20 deep; all locked = no change; locks saved |
 | MIDI control | the buttons and locks are DAW parameters after all 0.1.0 ones; a roll while playing changes the output first at the bar's sample (180000 at 64 BPM), stopped at once, and making it the saved state changes no sample; Back waits too; Roll again replaces, Back cancels; a waiting roll lands if the audio stops; DAW presses act on the rising edge only; learn a CC (a note is refused for a knob), the knob follows 0..127 on its channel only; a pad is Roll, a CC button flips a lock per press; a mood pad clicks the mood; re-learning moves a source; Forget; a new Sublyte loads the map, an open one picks up another's change; mapped notes are silent, others play; a 0.1.0 project's locks; a project saved mid-press does not roll; the map file is in the tests' own folder |
 | MIDI learn on screen | a right-click neither presses a button nor moves a slider; every parameter and mood button has a control to right-click; the editor's right-click opens a menu; Learn MIDI starts learning |
+| Phones | the phone layout where 860 x 550 does not fit, the desktop window where it does (tablets); at six phone sizes (640 x 360 to 932 x 430), 4 and 8 chords, on each page: every control wholly on screen, none overlapping, clear of the help line, buttons, menus and knobs at least 32 points and sliders 26; each control on one page or on all three; Fine-tune and Instruments finger-sized too (the octave's - and +, the instrument switches); a sideways swipe changes the page, a short, a downward or a knob's does not; the page names close Fine-tune and Instruments; on touch a swipe across Roll never presses it, a tap rolls, a long press opens the MIDI menu on a button, a knob and a menu without acting; a touched control's help stays about 4 s, then the notes of the scale; touch wording |
+| Phone builds (CI only) | Android: the APK and the Play bundle build, ask for no permissions, and the app starts and stays up on an emulator (screenshot kept); iOS: the app with its AUv3 inside builds, and starts and stays up on an iPhone and an iPad simulator (screenshots kept) |
 | The real VST3 | loads, named Sublyte, instrument with MIDI, has its parameters (Roll, Back, Play / stop and the locks too), silent when the DAW is stopped, plays when it plays, fades to silence, a saved project re-opens sounding the same |
 
 Not automated: taste and balance, real-DAW behaviour, how the keyboard feels.
@@ -110,6 +112,27 @@ Not automated: taste and balance, real-DAW behaviour, how the keyboard feels.
   harp). Its trim is in `Voice.cpp`; re-levelling in SampleBuilder would not
   rewrite its files, because a note's file is kept while its manifest line is
   unchanged and the level is not in the line.
+- **A test's mouse is never over a button.** JUCE asks the real pointer
+  whether it is over the button, so a synthesized drag "leaves" it and no click
+  comes: a test that a swipe does not press passed even with the swipe guard
+  planted out. Watch the press itself (a `Button::Listener` counting down
+  states).
+- **A swipe test needs a page to swipe to.** The knob's swipe started on the
+  last page, so the page could not change either way and the test passed with
+  the knob guard removed. Swipe toward a page that exists.
+- **`setTextBoxStyle` with new numbers rebuilds the text box** with the
+  current look's colours: the octave box lost its outline on phones. Its - and
+  + grow with the slider's width instead.
+- **The newest device type is not the last in `simctl list devicetypes`**:
+  that list ends with old models (an iPhone 6s Plus), which a new iOS runtime
+  refuses ("Incompatible device"). Pick from the runtime's own
+  `supportedDeviceTypes`.
+- **JUCE draws an image at the opacity of the last colour set**: after a faint
+  star, the feature graphic's icon came out at a tenth. `setOpacity (1.0f)`
+  first.
+- **`android/` in `.gitignore` matched `assets/icon/android/` too**: a folder rule
+  without a leading slash ignores that name at every depth, so the new icon
+  layers never showed in `git status`. Anchor generated folders: `/android/`.
 - **Decoding 189 recordings took 1.2 s** on the first prepare, one by one. They
   decode on every core now (about 0.35 s), in the manifest's order.
 
@@ -124,6 +147,11 @@ Not automated: taste and balance, real-DAW behaviour, how the keyboard feels.
 - Demos for listening: `SublyteTestHost --demo build\demos` (one per mood,
   through the whole processor, about 70 seconds each with the tail).
 - The icon: `bin\check.ps1 -Icon` redraws `assets\icon`.
+- `--phone-test` runs only the phone checks (a few seconds): the loop for
+  phone layout and touch work. `--store docs\play-store\pictures` redraws
+  Google Play's pictures.
+- The phone builds run only in CI (Android about 25 minutes with the emulator,
+  iOS about 15): push, and watch the `android` and `ios` jobs.
 
 ## 5. Scope questions waiting for the owner
 

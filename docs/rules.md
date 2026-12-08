@@ -81,7 +81,7 @@ own play button and tempo.
 
 **Windows and Mac**: a VST3 plugin (plus AU on Mac) and a standalone app (open
 it, press play, jam). The layout is made so it can fit phones later; phones are
-not built now.
+not built now. (Phones came later: § Phones and tablets, SETTLED 2026-12-07.)
 
 ## Sharing: SETTLED 2026-12-06
 
@@ -267,6 +267,57 @@ Decided by Claude within those answers, cheap to overrule:
   choose from, a roll picks different sounds than 0.2.0 did; saved projects
   keep theirs, and the chords a roll gives are unchanged.
 
+## Phones and tablets: SETTLED 2026-12-07
+
+The owner asked "can this be made for android/ios" (2026-12-06 and again
+2026-12-07), then answered:
+
+- **On a phone, Sublyte is held sideways and laid out for fingers**: the loop
+  (moods, chords, Roll, Back, Play) on one page, and a swipe to the layers and
+  the knobs. Not the desktop window shrunk to fit, whose buttons would be about
+  half the size fingers want.
+- **iPhone and iPad: an app, and a plugin (AUv3)** inside other music apps
+  (GarageBand, AUM, Cubasis). As a plugin it follows the host app's tempo and
+  play button, as in a desktop DAW (§ In a DAW). **Android: the app**; Android
+  has no plugin standard Sublyte can use.
+- **The Android app goes on the download page**, an APK beside the zips.
+  **Everything is prepared for Google Play for later**, but it is not put there
+  yet. iPhones cannot install from a download page; the App Store and TestFlight
+  need an Apple Developer account, which was not asked for now.
+- The owner tries test builds on **an Android phone**.
+
+Decided by Claude within those answers, cheap to overrule:
+
+- **Three pages, not two: Loop, Layers and Mix.** A phone held sideways is
+  360 to 430 points tall (360 on most Samsung phones): the four layer cards and
+  the seven knobs under them do not fit there at finger size, so Brightness,
+  Softness, Motion, Density, Space, Size and Volume have a page of their own.
+- **The page names sit at the top; a sideways swipe changes the page**, except
+  one that starts on a knob or a slider, which turns it.
+- **Every page keeps a header and a help line.** The header has Play and the
+  tempo, the key, the page names, Instruments and About. The help line shows
+  the notes of the scale; touching a control shows its help there for a few
+  seconds (a touch screen has no hovering).
+- **Fine-tune and Instruments cover the page** under the header, and the page
+  names close them.
+- **A long press (half a second) does what a right-click does**: the MIDI learn
+  menu.
+- **A touch that moves presses nothing.** A button, a switch or a menu acts when
+  the finger lifts without having moved (a swipe or a scroll is not a press);
+  a knob or a slider follows the finger.
+- **The phone layout is used wherever the desktop window would not fit** at its
+  smallest size (860 by 550): on phones, and in a small plugin window. A tablet,
+  or a plugin window big enough, gets the desktop window, fitted to the screen.
+- **Sideways on every phone and tablet**; turning it upright does not turn the
+  screen.
+- **Android asks for no permissions.** A USB MIDI keyboard or controller works;
+  Bluetooth MIDI is not offered, because it needs a permission.
+- **The MIDI assignments and the instrument list are kept on the phone.** On an
+  iPhone or iPad the app and the plugin each keep their own.
+- **About opens the phone's own message box**, which scrolls.
+- **The app's id is `com.sublyte.sublyte`**, the same as on the desktop. Google
+  Play never lets it change.
+
 ## App icon: decided by Claude 2026-12-06
 
 The owner: "also make an ico and icon". The design was chosen by Claude to
@@ -303,6 +354,7 @@ The open questions that will replace them are in `design.md`.
 | Arpeggio speed | Slow / Flowing / Rippling = a note every 1, 1/2, 1/4 beat | design.md #13 |
 | Keyboard / MIDI notes | Play live over the loop with the Chords layer's sound; they do not change the chords. Sustain pedal holds them. No computer-keyboard playing | design.md #10 |
 | Company name in DAWs | "Sublyte" (plugin lists group by company) | ask with design.md #12 |
+| Google Play listing | Claude's draft wording, feature graphic and screenshots (`docs/play-store/listing.md`, `pictures/`) | the owner, before the first upload |
 
 ---
 

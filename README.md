@@ -9,12 +9,12 @@ along with on guitar, piano or anything else. Pick a mood, roll the dice, press
 play: the loop repeats for as long as you jam, gently changing on each pass so
 it never feels stuck.
 
-> **⬇️ [Download Sublyte 0.2.0](https://github.com/metavillain/Sublyte/releases/tag/v0.2.0)** for Windows or Mac
+> **⬇️ [Download Sublyte 0.3.0](https://github.com/metavillain/Sublyte/releases/tag/v0.3.0)** for Windows or Mac
 > · **🎧 [Hear the demos](#-listen)**, one for each mood.
 >
-> **Early days (0.2).** It plays and passes its tests on Windows and Mac. The
-> moods, sounds and controls are first drafts. New in 0.2: play it from a MIDI
-> controller.
+> **Early days (0.3).** It plays and passes its tests on Windows and Mac. The
+> moods, sounds and controls are first drafts. New in 0.3: more strings, and
+> choose your instruments. Coming next: Sublyte for Android phones.
 
 ![Sublyte](docs/screenshot.png)
 
@@ -51,6 +51,11 @@ it never feels stuck.
   them (they are parameters). While the loop plays, a roll lands on the next
   bar. Assignments are kept on your computer, for the app and every project.
 - Windows (VST3 + app) and Mac (AU + VST3 + app).
+- **Phones and tablets** *(coming in the next release)*: an Android app, and an
+  iPhone / iPad app with an AUv3 plugin for music apps like GarageBand and AUM.
+  Held sideways and laid out for fingers: the loop on one page, a swipe to the
+  layers and the mix; press and hold a control for its MIDI menu. A tablet gets
+  the full window.
 
 ## 🎧 Listen
 
@@ -73,13 +78,19 @@ and 0.3.0 to within the smallest step of the 16-bit file.
 
 ## ⬇️ Download
 
-**Sublyte 0.2.0 is out:** [release page and notes](https://github.com/metavillain/Sublyte/releases/tag/v0.2.0).
+**Sublyte 0.3.0 is out:** [release page and notes](https://github.com/metavillain/Sublyte/releases/tag/v0.3.0).
 Download the zip for your computer, unzip it, and open *READ ME FIRST.txt*. No other software needed.
 
 | Platform | Download | What you get |
 |---|---|---|
-| **Windows** 10 / 11 (64-bit) | [Sublyte-0.2.0-Windows.zip](https://github.com/metavillain/Sublyte/releases/download/v0.2.0/Sublyte-0.2.0-Windows.zip) (19 MB) | app + VST3 plugin |
-| **Mac** (Apple Silicon + Intel, macOS 10.13+) | [Sublyte-0.2.0-macOS.zip](https://github.com/metavillain/Sublyte/releases/download/v0.2.0/Sublyte-0.2.0-macOS.zip) (42 MB) | app + Audio Unit + VST3 |
+| **Windows** 10 / 11 (64-bit) | [Sublyte-0.3.0-Windows.zip](https://github.com/metavillain/Sublyte/releases/download/v0.3.0/Sublyte-0.3.0-Windows.zip) (37 MB) | app + VST3 plugin |
+| **Mac** (Apple Silicon + Intel, macOS 10.13+) | [Sublyte-0.3.0-macOS.zip](https://github.com/metavillain/Sublyte/releases/download/v0.3.0/Sublyte-0.3.0-macOS.zip) (85 MB) | app + Audio Unit + VST3 |
+| **Android** 7.0 or newer | from the next release: *Sublyte-…-Android.apk* | app |
+
+**Android:** open the APK on the phone and allow your browser or file app to
+install apps when it asks (Android calls them "unknown apps"). Sublyte asks for
+no permissions. Not on Google Play yet. **iPhone and iPad** cannot install from
+a download page: until Sublyte is on the App Store, build it with Xcode (below).
 
 Newer versions, when there are some, are always at
 **[the latest release](https://github.com/metavillain/Sublyte/releases/latest)**.
@@ -103,6 +114,17 @@ cmake --build build --config Release
 On Windows, `powershell -ExecutionPolicy Bypass -File bin\check.ps1` builds and
 runs every check: the audio tests through the real plugin, pluginval and UI
 snapshots.
+
+**iPhone and iPad** (on a Mac, with Xcode): `cmake -B build-ios -G Xcode
+-DCMAKE_SYSTEM_NAME=iOS`, then open `build-ios/Sublyte.xcodeproj`, choose your
+team for signing, and run the *Sublyte_Standalone* scheme on your device (the
+AUv3 plugin comes inside the app).
+
+**Android:** JUCE builds Android apps through its Projucer, so
+`python3 tools/make-android-project.py` writes `android/Sublyte.jucer` from
+`CMakeLists.txt`; `Projucer --resave android/Sublyte.jucer` makes an Android
+Studio project in `android/Builds/Android`. The `android` job in
+`.github/workflows/build.yml` is the whole recipe.
 
 ## Credits
 

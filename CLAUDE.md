@@ -36,6 +36,7 @@ with the output. Keep the build at 0 warnings.
 | `tools/SampleBuilder.cpp` or `assets/samples/` | `bin\check.ps1 -Samples` rebuilds the sample set from `build\samples-raw` first |
 | a fix | mutation-test it: plant the bug, rebuild, see a test fail, restore with `git checkout` (a copy keeps the old timestamp and MSBuild keeps the mutant) |
 | `.github/` or anything Mac-only | CI (`build.yml`) is the only check; watch the run |
+| the phone builds (`tools/make-android-project.py`, `bin/*-smoke-test.sh`, iOS in `CMakeLists.txt`) | CI's `android` and `ios` jobs; the phone layout itself is in `check.ps1` (`--phone-test` for the fast loop) |
 
 Not automated: taste and balance, real-DAW behaviour, MIDI-keyboard feel. Say
 when a change needs the owner's ears.

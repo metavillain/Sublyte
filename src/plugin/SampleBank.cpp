@@ -1,6 +1,10 @@
 #include "SampleBank.h"
 
-#include <SublyteData.h>
+#if __has_include(<SublyteData.h>)
+ #include <SublyteData.h>
+#else
+ #include "BinaryData.h"   // the Android build: the Projucer names it BinaryData.h (namespace SublyteData)
+#endif
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <atomic>

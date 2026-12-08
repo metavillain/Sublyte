@@ -23,10 +23,13 @@ like, gently changing on each pass so it never feels stuck.
 
 ## 🎻 Download Sublyte
 
-| Your computer | Download |
+| Your computer or phone | Download |
 |---|---|
 | **Windows** 10 / 11 (64-bit) | **Sublyte-…-Windows.zip** (below) |
 | **Mac** (Apple Silicon or Intel, macOS 10.13+) | **Sublyte-…-macOS.zip** (below) |
+| **Android** 7.0 or newer | **Sublyte-…-Android.apk** (below) |
+
+(The *GooglePlay.aab* file is for the Google Play Store, not for phones.)
 
 Unzip it and open **READ ME FIRST.txt**. The short version:
 
@@ -37,6 +40,9 @@ Unzip it and open **READ ME FIRST.txt**. The short version:
   **System Settings → Privacy & Security → Open Anyway** (macOS 14 and older:
   right-click → **Open**). In GarageBand or Logic it is under
   *AU Instruments → Sublyte*.
+- **Android:** open the APK on your phone and allow your browser or file app
+  to install apps when it asks. Sublyte asks for no permissions. Hold the
+  phone sideways.
 
 ## What it does
 

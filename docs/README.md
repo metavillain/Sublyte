@@ -18,6 +18,8 @@ win and the code is the bug.
 | `roadmap.md` | Engine, tooling and infrastructure work only: no product design |
 | `future.md` | Parked ideas. Nothing here is committed |
 | `WORKFLOW-NOTES.md` | How the work is done: the loop, test criteria, traps, efficiency |
+| `PRIVACY.md` | The privacy policy (Google Play links to it) |
+| `play-store/` | What is ready for Google Play, the owner's steps, the listing draft and its pictures |
 
 ## Working rule
 
