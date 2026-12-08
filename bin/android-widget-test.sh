@@ -36,14 +36,37 @@ close_sublyte() {
 play() { adb shell am start-foreground-service -n "$pkg/.SublytePlayer" -a "$pkg.PLAY" --ei mood "$1" > /dev/null; }
 roll() { adb shell am broadcast -n "$pkg/.SublyteControls" -a "$pkg.PRESS" --ei action 0 --ei mood "$1" > /dev/null; }
 stop() { adb shell am broadcast -n "$pkg/.SublyteControls" -a "$pkg.PRESS" --ei action 2 --ei mood "$1" > /dev/null; }
-playing_service() { adb shell dumpsys activity services "$pkg" | grep -q "isForeground=true"; }
-notification_text() {
-    adb shell dumpsys notification --noredact | tr -d '\r' \
-        | awk -v p="pkg=$pkg" 'index($0, p) { found = 1 } found && /android.text=/ { print; exit }'
+# Every check reads a whole dump into a variable, then looks in it. With
+# pipefail, a pipe that stops reading early (grep -q, awk's exit, head) kills
+# the command still writing into it (SIGPIPE, exit 141), which fails the pipe:
+# "the notification says Dark" failed while it said Dark, and a check with "!"
+# in front passes. And an adb that fails fails the check, never passes it.
+#
+# dump <service...>: Android's "dumpsys" of it, or a failure (never empty)
+dump() {
+    local out
+    out="$(adb shell dumpsys "$@")" || return 1
+    out="${out//$'\r'/}"
+    [ -n "$out" ] || return 1
+    printf '%s\n' "$out"
 }
-notification_says() { notification_text | grep -q "$1"; }
-session_active() { adb shell dumpsys media_session | tr -d '\r' | grep -A15 "package=$pkg" | grep -q "active=true"; }
+playing_service() { local d; d="$(dump activity services "$pkg")" || return 1; [[ "$d" == *"isForeground=true"* ]]; }
+not_playing_service() { local d; d="$(dump activity services "$pkg")" || return 1; [[ "$d" != *"isForeground=true"* ]]; }
+# the text line of Sublyte's notification; empty when it has none
+notification_text() {
+    local d
+    d="$(dump notification --noredact)" || return 1
+    printf '%s\n' "$d" | awk -v p="pkg=$pkg" 'index($0, p) { found = 1 } found && /android.text=/ && !shown { print; shown = 1 }'
+}
+notification_says() { local t; t="$(notification_text)" || return 1; [[ "$t" == *"$1"* ]]; }
+no_notification() { local t; t="$(notification_text)" || return 1; [ -z "$t" ]; }
+session_active() {
+    local d
+    d="$(dump media_session)" || return 1
+    [[ "$(printf '%s\n' "$d" | grep -A15 "package=$pkg")" == *"active=true"* ]]
+}
 sublyte_log() { adb logcat -d -s Sublyte:I | tr -d '\r'; }
+log_says() { local l; l="$(sublyte_log)" || return 1; [[ "$l" == *"$1"* ]]; }
 # within <seconds> <command...>: true once the command is, checked every second
 within() {
     local secs="$1" i
@@ -72,7 +95,7 @@ check '[ -n "$pid" ]' "the widget's Play starts Sublyte"
 check playing_service "it plays as a foreground service (it keeps playing out of sight)"
 text="$(notification_text)"
 echo "notification: $text"
-check 'echo "$text" | grep -q "Dreamy"' "the notification says the widget's mood"
+check '[[ "$text" == *Dreamy* ]]' "the notification says the widget's mood"
 check session_active "it is a media notification (an active media session), shown without any permission"
 adb shell cmd statusbar expand-notifications
 sleep 3
@@ -109,22 +132,22 @@ sleep 3
 check playing_service "the notification's Roll keeps the loop playing"
 stop 4
 sleep 4
-check '! playing_service' "Stop ends the foreground service"
-check '[ -z "$(notification_text)" ]' "... and takes the notification away"
+check not_playing_service "Stop ends the foreground service"
+check no_notification "... and takes the notification away"
 sleep 18
-check 'sublyte_log | grep -q "audio output let go"' "stopped and out of sight, Sublyte lets go of the audio output after the loop's tail"
+check 'log_says "audio output let go"' "stopped and out of sight, Sublyte lets go of the audio output after the loop's tail"
 
 echo "--- Roll on the Hopeful widget, with Sublyte closed"
 check close_sublyte "Sublyte is closed"
 roll 1
 sleep 8
-check '! playing_service && [ -z "$(notification_text)" ]' "a roll while stopped plays nothing and shows no notification"
+check 'not_playing_service && no_notification' "a roll while stopped plays nothing and shows no notification"
 check close_sublyte "Sublyte is closed again"
 play -1   # Play in the mood Sublyte is in
 sleep 12
 text="$(notification_text)"
 echo "notification: $text"
-check 'echo "$text" | grep -q "Hopeful"' "the roll was kept: started again, Sublyte plays in the widget's mood (Hopeful)"
+check '[[ "$text" == *Hopeful* ]]' "the roll was kept: started again, Sublyte plays in the widget's mood (Hopeful)"
 stop -1
 sleep 3
 
