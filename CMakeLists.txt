@@ -54,7 +54,8 @@ set(SUBLYTE_PLUGIN_SOURCES
     src/plugin/SampleBank.cpp
     src/plugin/Theme.cpp
     src/plugin/PluginProcessor.cpp
-    src/plugin/PluginEditor.cpp)
+    src/plugin/PluginEditor.cpp
+    src/plugin/QuickControls.cpp)
 
 # ---------------------------------------------------------------------------
 # The plugin: VST3 (most DAWs) + Standalone app, plus AU on Mac, and AUv3 +

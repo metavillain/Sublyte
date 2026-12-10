@@ -41,8 +41,9 @@ Unzip it and open **READ ME FIRST.txt**. The short version:
   right-click → **Open**). In GarageBand or Logic it is under
   *AU Instruments → Sublyte*.
 - **Android:** open the APK on your phone and allow your browser or file app
-  to install apps when it asks. Sublyte asks for no permissions. Hold the
-  phone sideways.
+  to install apps when it asks. Sublyte asks for nothing. Hold the phone
+  sideways. For a home-screen widget, touch and hold the home screen, choose
+  **Widgets**, then a Sublyte mood.
 
 ## What it does
 

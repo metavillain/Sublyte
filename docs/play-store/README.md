@@ -7,7 +7,10 @@ page is what is ready and the steps only the owner can take, in order.
 Google changes these rules. They were checked on 7 December 2026 against
 Google's own help pages:
 [testing for new personal accounts](https://support.google.com/googleplay/android-developer/answer/14151465)
-and [target API level](https://support.google.com/googleplay/android-developer/answer/11926878).
+and [target API level](https://support.google.com/googleplay/android-developer/answer/11926878);
+the foreground service form on 8 December 2026 against
+[foreground service requirements](https://support.google.com/googleplay/android-developer/answer/13392821)
+and [its newer page](https://support.google.com/googleplay/android-developer/answer/16965181).
 
 ## What is ready
 
@@ -18,7 +21,7 @@ and [target API level](https://support.google.com/googleplay/android-developer/a
 | Version code | Follows the version: 0.3.0 is 300, 1.2.3 is 10203 (`tools/make-android-project.py`). Play wants it higher every upload, so every upload is a new version |
 | Target API | Android 16 (API 36), what Play asks of new apps from 31 August 2026. Runs on Android 7.0 (API 24) and newer, 64-bit ARM phones and x86_64 |
 | 16 KB memory pages | Built with NDK r28, which aligns for them (a Play requirement for apps targeting Android 15+) |
-| Permissions | None. CI fails the build if one appears |
+| Permissions | Nothing anyone is asked for. Two that Android grants at install, for playing in the background (a "media playback" foreground service): `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK`. CI fails the build if any other appears |
 | Privacy policy | [`docs/PRIVACY.md`](../PRIVACY.md): <https://github.com/metavillain/Sublyte/blob/main/docs/PRIVACY.md> |
 | Listing text | [`listing.md`](listing.md), **a draft for you to change** |
 | Pictures | [`pictures/`](pictures): the 512 x 512 icon, the 1024 x 500 feature graphic, four phone screenshots (1600 x 800). Redraw them after a change to the look: `build\SublyteTestHost_artefacts\Release\SublyteTestHost.exe --store docs\play-store\pictures` |
@@ -88,6 +91,7 @@ Google accounts are fine).
 | Target audience | **Your choice.** Including ages under 13 brings Google's Families policy and a longer review; Sublyte already meets it (no ads, no data) |
 | Data safety | Collects or shares no user data: *No* to the first question |
 | Advertising ID | No |
+| Foreground service permissions | **Media playback.** Description: "Keeps the chord loop playing after you leave Sublyte, or after you press Play on its home-screen widget, with a notification that has Roll and Stop. If it stopped, the music would cut off." Play also wants **a link to a short video** of it: start the loop (from the widget or the app), go to the home screen, show it still playing with its notification. A phone screen recording, uploaded to YouTube as *Unlisted*, will do. Only you can make it |
 | Government, financial, health, news apps | No |
 
 ### 6. The store listing

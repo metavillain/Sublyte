@@ -46,7 +46,10 @@ hold any control to move it from a knob or pad.
 ★ Laid out for your fingers, held sideways: the loop on one page, a swipe to
 the layers and the mix.
 
-No ads, no account, no internet, no permissions. Nothing you do leaves your
+★ Home-screen widgets, one per mood: Roll and Play / Stop without opening
+Sublyte. The loop keeps playing when you leave.
+
+No ads, no account, no internet, nothing to allow. Nothing you do leaves your
 phone.
 
 Free and open source (AGPL): https://github.com/metavillain/Sublyte

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- rules.md "Home-screen widget": the mood, Roll, and Play / Stop; nothing else.
+     MoodWidget.java fills in the mood. tools/make-android-project.py copies this
+     layout as each mood's preview in the widget list, naming the mood. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:background="@drawable/sublyte_widget_background"
+    android:paddingStart="18dp"
+    android:paddingEnd="8dp">
+
+    <TextView
+        android:id="@+id/sublyte_widget_mood"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:text="@string/sublyte_mood_0"
+        android:textColor="#FFE3E8F4"
+        android:textSize="18sp"
+        android:maxLines="1"
+        android:ellipsize="end" />
+
+    <ImageButton
+        android:id="@+id/sublyte_widget_roll"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginEnd="6dp"
+        android:background="@drawable/sublyte_widget_button"
+        android:scaleType="center"
+        android:src="@drawable/sublyte_dice"
+        android:contentDescription="Roll" />
+
+    <ImageButton
+        android:id="@+id/sublyte_widget_play"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/sublyte_widget_button"
+        android:scaleType="center"
+        android:src="@drawable/sublyte_play"
+        android:contentDescription="Play" />
+</LinearLayout>

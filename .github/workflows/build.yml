@@ -223,16 +223,27 @@ jobs:
           # who signed it: the upload key, or the throwaway one
           keytool -printcert -jarfile "$GITHUB_WORKSPACE/dist/Sublyte-$version-Android.apk" | grep -m1 "Owner:" || true
 
-      - name: No permissions asked for (rules.md "Phones and tablets")
+      - name: Asks for nothing (rules.md "Phones and tablets", "Home-screen widget")
         run: |
           aapt="$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -1)"
           perms="$("$aapt" dump permissions dist/Sublyte-*-Android.apk | grep -i "uses-permission" || true)"
           echo "$perms"
-          # Android's own build adds DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION (not a permission anyone is asked for)
-          if echo "$perms" | grep -v "DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" | grep -q .; then
-            echo "FAIL: the app asks for permissions"; exit 1
+          # Only permissions Android grants at install without asking: the two for playing in the
+          # background (a media-playback foreground service), and DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION,
+          # which Android's own build adds
+          if echo "$perms" | grep -vE "DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION|'android.permission.FOREGROUND_SERVICE'|'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK'" | grep -q .; then
+            echo "FAIL: the app asks for a permission"; exit 1
           fi
-          echo "PASS: no permissions"
+          echo "PASS: asks for nothing"
+
+      - name: A home-screen widget for each mood
+        run: |
+          aapt="$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -1)"
+          moods="$(sed -n 's/^constexpr int numMoods = \([0-9]*\);/\1/p' src/engine/Theory.h)"
+          widgets="$("$aapt" dump xmltree --file AndroidManifest.xml dist/Sublyte-*-Android.apk | grep -c '"android.appwidget.provider"')"
+          echo "$widgets widgets, $moods moods"
+          [ "$widgets" = "$moods" ] || { echo "FAIL: one widget per mood"; exit 1; }
+          echo "PASS: one widget per mood"
 
       - name: The launcher icon fills its shape (an adaptive icon)
         run: |
@@ -247,20 +258,25 @@ jobs:
           [ "$found" = 1 ] || { echo "FAIL: no adaptive icon in the APK"; exit 1; }
           echo "PASS: adaptive icon"
 
+      - name: The widget test's checks can fail (a stand-in adb, no emulator)
+        run: bash bin/android-widget-test.sh --self-test
+
       - name: Enable hardware acceleration for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Smoke test on an Android 14 emulator (install, launch, screenshot)
+      - name: On an Android 14 emulator (install, launch, the widget's buttons, playing in the background)
         uses: ReactiveCircus/android-emulator-runner@v2.38.0
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: bash bin/android-smoke-test.sh dist/Sublyte-*-Android.apk
+          script: |
+            bash bin/android-smoke-test.sh dist/Sublyte-*-Android.apk
+            bash bin/android-widget-test.sh
 
       - uses: actions/upload-artifact@v7
         with:
@@ -274,7 +290,7 @@ jobs:
         if: always()
         with:
           name: screenshot-android
-          path: dist/android-screenshot.png
+          path: dist/android-*.png
           if-no-files-found: ignore
 
   ios:

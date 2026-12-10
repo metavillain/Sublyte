@@ -311,12 +311,68 @@ Decided by Claude within those answers, cheap to overrule:
 - **Sideways on every phone and tablet**; turning it upright does not turn the
   screen.
 - **Android asks for no permissions.** A USB MIDI keyboard or controller works;
-  Bluetooth MIDI is not offered, because it needs a permission.
+  Bluetooth MIDI is not offered, because it needs a permission. (Since
+  2026-12-08: it asks for nothing, but declares background music; see § Home-screen
+  widget.)
 - **The MIDI assignments and the instrument list are kept on the phone.** On an
   iPhone or iPad the app and the plugin each keep their own.
 - **About opens the phone's own message box**, which scrolls.
 - **The app's id is `com.sublyte.sublyte`**, the same as on the desktop. Google
   Play never lets it change.
+
+## Home-screen widget and playing in the background: SETTLED 2026-12-08
+
+The owner, after installing the first Android test build ("works on my phone"):
+"is it possible to make widgets for it? maybe an option to add a mood widget
+that has reroll play/stop and that's it so it's easy to access quickly for an
+impromptu jam session". Then answered:
+
+- **A home-screen widget on Android, one mood per widget.** You choose the
+  mood when you place it. It shows that mood, with **Roll** and
+  **Play / Stop**, and nothing else. Several widgets make one-tap moods.
+- **Its buttons work without opening Sublyte**: the loop starts, rolls or
+  stops while you stay on the home screen.
+- **The loop keeps playing reliably when you leave Sublyte** (the home button,
+  another app, the screen turning off). Android allows that only with a
+  notification while it plays. **Sublyte still asks you for nothing**: it
+  declares that it plays music in the background (permissions Android grants
+  at install without asking), so "no permissions" in § Phones and tablets
+  becomes "asks for nothing".
+
+Near miss: the first question offered "opens Sublyte, then plays" as the
+recommended, quicker answer; the owner chose the bigger one knowingly.
+
+Decided by Claude within those answers, cheap to overrule:
+
+- **The widget's Roll and Play switch Sublyte to the widget's mood first**, as
+  pressing that mood in the app does (the loop's chords are re-read in its
+  scale), then roll or play. Roll while stopped changes the loop without a
+  sound, as in the app. Stop stops whatever plays.
+- **The notification** says "Sublyte" and the mood and key, has **Roll** and
+  **Stop**, and opens Sublyte when touched. It is there exactly while the loop
+  plays.
+- **Swiping Sublyte away from the recent apps closes it and stops the loop**
+  (JUCE ends the app with its window).
+- **Android only**: iPhone and iPad builds are on hold (2026-12-07, "not now").
+
+Decided by Claude while building (2026-12-08), cheap to overrule:
+
+- **Choosing the mood: Android's widget list has one Sublyte widget per mood**
+  (Calm, Hopeful, ... each with its own preview), rather than a question when
+  placing it. A question needs a screen of its own, which JUCE would take for
+  the app starting. (This section first said "placing one asks which mood it is
+  for": Claude's wording of "one mood per widget", not the owner's.)
+- **Switching only when it is another mood**: Roll on the widget of the mood
+  Sublyte is in just rolls, keeping your tempo, Space and Size.
+- **A widget shows Stop only while the loop plays in its mood.** Play on
+  another mood's widget while the loop plays switches the loop to that mood
+  and it plays on, as pressing that mood in the app does.
+- **On Android 13 and later the system draws the notification's buttons**:
+  Roll, and its own pause button, which stops (Sublyte has no pause).
+- **Stopped and out of sight, Sublyte lets go of the audio output** after
+  15 seconds (the loop's tail is 12), to save the battery, unless a MIDI
+  keyboard or controller is plugged in. Play, or opening Sublyte, takes it back
+  at once.
 
 ## App icon: decided by Claude 2026-12-06
 
@@ -354,6 +410,7 @@ The open questions that will replace them are in `design.md`.
 | Arpeggio speed | Slow / Flowing / Rippling = a note every 1, 1/2, 1/4 beat | design.md #13 |
 | Keyboard / MIDI notes | Play live over the loop with the Chords layer's sound; they do not change the chords. Sustain pedal holds them. No computer-keyboard playing | design.md #10 |
 | Company name in DAWs | "Sublyte" (plugin lists group by company) | ask with design.md #12 |
+| Widget and notification look | A 3 × 1 widget in the app's night blue: the mood's name, a die, Play / Stop; "Roll and play Calm from your home screen" in the widget list; the notification's small icon is the app icon's loop (`platform/android/res`, `tools/make-android-project.py`) | the owner |
 | Google Play listing | Claude's draft wording, feature graphic and screenshots (`docs/play-store/listing.md`, `pictures/`) | the owner, before the first upload |
 
 ---
