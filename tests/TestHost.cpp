@@ -1308,6 +1308,20 @@ MouseEvent mouseAt (Component& c, Point<float> at, ModifierKeys::Flags button)
                        &c, &c, now, at, now, 1, false);
 }
 
+// A mouse button pressed through the window's peer, the way the OS sends it, so
+// JUCE delivers it to the control under the pointer and then to every mouse
+// listener (the editor hears a control's right-click only as a listener).
+// Returns a function that lets the button go again.
+std::function<void()> pressThroughPeer (Component& top, Point<float> at, ModifierKeys::Flags button)
+{
+    auto* peer = top.getPeer();
+    if (peer == nullptr) return [] {};
+    const auto t = Time::currentTimeMillis();
+    const auto mouse = MouseInputSource::InputSourceType::mouse;
+    peer->handleMouseEvent (mouse, at, ModifierKeys (button), 0.0f, 0.0f, t);
+    return [peer, at, t, mouse] { peer->handleMouseEvent (mouse, at, ModifierKeys(), 0.0f, 0.0f, t + 50); };
+}
+
 void testLearnUi()
 {
     section ("MIDI learn on screen");
@@ -1383,8 +1397,15 @@ void testLearnUi()
 
     if (auto* knob = find (*editor, ids::volume))
     {
-        ed->mouseDown (mouseAt (*knob, knob->getLocalBounds().getCentre().toFloat(), ModifierKeys::rightButtonModifier));
+        editor->setTopLeftPosition (-3000, -3000);   // a real window, off screen
+        editor->addToDesktop (0);
+        editor->setVisible (true);
+        auto release = pressThroughPeer (*editor, editor->getLocalPoint (knob, knob->getLocalBounds().getCentre().toFloat()),
+                                         ModifierKeys::rightButtonModifier);
         check (PopupMenu::dismissAllActiveMenus(), "right-clicking a control opens its MIDI menu");
+        release();
+        editor->removeFromDesktop();
+        editor->setVisible (false);
     }
     ed->learnMidi (ids::spaceSize);
     check (p->learningTarget() == ids::spaceSize, "Learn MIDI in the menu starts learning that control");
@@ -1398,6 +1419,43 @@ MouseEvent dragAt (Component& c, Point<float> from, Point<float> to)
     const auto now = Time::getCurrentTime();
     return MouseEvent (Desktop::getInstance().getMainMouseSource(), to, ModifierKeys (ModifierKeys::leftButtonModifier),
                        0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, from, now, 1, from.getDistanceFrom (to) > 4.0f);
+}
+
+// A finger swipe sent the way a phone sends one: through the window's peer, so
+// JUCE delivers it to what is under the finger and then to every mouse
+// listener. Calling a component's mouseUp directly skips that, and missed a
+// swipe that turned two pages: a swipe starting between controls reached the
+// editor twice, once as the component and once as its own listener.
+void swipeThroughPeer (Component& top, Point<float> from, Point<float> to)
+{
+    auto* peer = top.getPeer();
+    if (peer == nullptr) return;
+    auto t = Time::currentTimeMillis();
+    const ModifierKeys down (ModifierKeys::leftButtonModifier);
+    const auto touchSource = MouseInputSource::InputSourceType::touch;
+    peer->handleMouseEvent (touchSource, from, down, 1.0f, 0.0f, t);
+    for (int i = 1; i <= 8; ++i)
+        peer->handleMouseEvent (touchSource, from + (to - from) * ((float) i / 8.0f), down, 1.0f, 0.0f, t += 16);
+    peer->handleMouseEvent (touchSource, to, ModifierKeys(), 0.0f, 0.0f, t += 16);
+}
+
+// Where a finger can land on the page: on the editor itself (between
+// controls), or on a control that is not a knob or a slider (those turn
+// instead). A swipe may then run past the window's edge: the touch stays with
+// what it started on.
+std::optional<Point<float>> pageSpot (Component& editor, Rectangle<int> area, bool onEditorItself)
+{
+    for (int y = area.getY() + 2; y < area.getBottom() - 2; y += 4)
+        for (int x = area.getX() + 2; x < area.getRight() - 2; x += 4)
+        {
+            auto* hit = editor.getComponentAt (Point<int> (x, y));
+            if (hit == nullptr || (hit == &editor) != onEditorItself) continue;
+            bool turns = false;
+            for (auto* c = hit; c != nullptr && c != &editor; c = c->getParentComponent())
+                turns = turns || dynamic_cast<Slider*> (c) != nullptr;
+            if (! turns) return Point<float> ((float) x, (float) y);
+        }
+    return std::nullopt;
 }
 
 // The controls a finger presses (outermost only: a slider's text box or a
@@ -1528,23 +1586,46 @@ void testPhone()
     check (panelsWrong.isEmpty(), "phones: Fine-tune and Instruments are finger-sized and on the page",
            panelsWrong.isEmpty() ? String (panelControls) + " seen" : panelsWrong.joinIntoString (", "));
 
-    // pages: the names at the top, a sideways swipe, and not a swipe on a knob
+    // pages: the names at the top, a sideways swipe, and not a swipe on a knob.
+    // The swipes go through a window, as on the phone (swipeThroughPeer).
     touch::mouseCountsAsTouch() = true;
     editor->setSize (844, 390);
-    ed->showPage (SublyteEditor::loopPage, false);
-    const auto mid = ed->phonePageArea().getCentre().toFloat();
-    ed->mouseUp (dragAt (*editor, mid, mid.translated (-200.0f, 10.0f)));
-    const int afterLeftSwipe = ed->shownPage();
-    ed->mouseUp (dragAt (*editor, mid, mid.translated (-200.0f, 10.0f)));
-    ed->mouseUp (dragAt (*editor, mid, mid.translated (-200.0f, 10.0f)));   // already the last page
-    const int atEnd = ed->shownPage();
-    ed->mouseUp (dragAt (*editor, mid, mid.translated (200.0f, 0.0f)));
-    const int afterRightSwipe = ed->shownPage();
-    ed->mouseUp (dragAt (*editor, mid, mid.translated (-30.0f, 0.0f)));    // too short
-    ed->mouseUp (dragAt (*editor, mid, mid.translated (-120.0f, 100.0f))); // more down than across
-    check (afterLeftSwipe == 1 && atEnd == 2 && afterRightSwipe == 1 && ed->shownPage() == 1,
-           "a sideways swipe changes the page; a short or a downward one does not",
-           String (afterLeftSwipe) + " " + String (atEnd) + " " + String (afterRightSwipe) + " " + String (ed->shownPage()));
+    editor->setTopLeftPosition (-3000, -3000);   // off the screen; the events do not need it seen
+    editor->addToDesktop (0);
+    editor->setVisible (true);
+    {
+        String steps;
+        bool foundSpots = true;
+        // swipe from between controls or from a control, by dx and dy, and note
+        // the page it ends on (the slide is finished at once: no timer runs here)
+        const auto swipe = [&] (bool fromEditor, float dx, float dy)
+        {
+            const auto from = pageSpot (*editor, ed->phonePageArea(), fromEditor);
+            if (! from) { foundSpots = false; steps << (fromEditor ? "[no gap on " : "[no control on ") << ed->shownPage() << "]"; return; }
+            swipeThroughPeer (*editor, *from, from->translated (dx, dy));
+            ed->showPage (ed->shownPage(), false);
+            steps << ed->shownPage();
+        };
+        ed->showPage (SublyteEditor::loopPage, false);
+        swipe (true, -200.0f, 10.0f);    // Loop -> Layers, from between controls
+        swipe (false, -200.0f, 0.0f);    // Layers -> Mix, from a control
+        swipe (true, -200.0f, 0.0f);     // already the last page
+        swipe (true, 200.0f, 0.0f);      // Mix -> Layers
+        swipe (false, 200.0f, 10.0f);    // Layers -> Loop
+        swipe (true, -30.0f, 0.0f);      // too short
+        swipe (true, -120.0f, 100.0f);   // more down than across
+        swipe (false, -30.0f, 0.0f);
+        StringArray under;   // what a finger lands on across the page, if no place was found
+        if (! foundSpots)
+            for (int y = ed->phonePageArea().getY(); y < ed->phonePageArea().getBottom(); y += 40)
+                for (int x = ed->phonePageArea().getX(); x < ed->phonePageArea().getRight(); x += 80)
+                    if (auto* hit = editor->getComponentAt (Point<int> (x, y)))
+                        under.addIfNotAlreadyThere (String (typeid (*hit).name()) + " " + hit->getName());
+        check (foundSpots && steps == "12210000",
+               "a sideways swipe turns one page, from a control or between controls; a short or a downward one does not",
+               foundSpots ? steps : steps + ": no place to start a swipe in " + ed->phonePageArea().toString() + " on "
+                                    + under.joinIntoString (", "));
+    }
 
     std::function<Component* (Component&, const String&)> find = [&find] (Component& c, const String& target) -> Component*
     {
@@ -1556,12 +1637,19 @@ void testPhone()
         return nullptr;
     };
     ed->showPage (SublyteEditor::mixPage, false);
-    if (auto* knob = find (*editor, ids::volume))
+    if (auto* knob = dynamic_cast<Slider*> (find (*editor, ids::volume)))
     {
-        const auto c = knob->getLocalBounds().getCentre().toFloat();
-        ed->mouseUp (dragAt (*knob, c, c.translated (120.0f, 0.0f)));   // toward the Layers page
-        check (ed->shownPage() == SublyteEditor::mixPage, "a swipe that starts on a knob turns the knob, not the page");
+        knob->setValue (0.5 * (knob->getMinimum() + knob->getMaximum()));   // room to turn either way
+        const double before = knob->getValue();
+        const auto c = editor->getLocalPoint (knob, knob->getLocalBounds().getCentre()).toFloat();
+        swipeThroughPeer (*editor, c, c.translated (120.0f, 0.0f));   // toward the Layers page
+        const double after = knob->getValue();
+        knob->setValue (before);
+        check (ed->shownPage() == SublyteEditor::mixPage && after != before, "a swipe that starts on a knob turns the knob, not the page",
+               String (ed->shownPage()) + ", " + String (before, 2) + " -> " + String (after, 2));
     }
+    editor->removeFromDesktop();
+    editor->setVisible (false);
 
     ed->openFineTune (sub::arpLayer);
     ed->showPage (SublyteEditor::loopPage);
@@ -1642,8 +1730,8 @@ void testPhone()
     const bool restsOnNotes = ed->helpText().startsWith ("Notes in ");
     if (roll != nullptr)
     {
-        ed->mouseEnter (mouseAt (*roll, {}, ModifierKeys::leftButtonModifier));
-        ed->mouseExit (mouseAt (*roll, {}, ModifierKeys::leftButtonModifier));
+        ed->pointerEntered (mouseAt (*roll, {}, ModifierKeys::leftButtonModifier));
+        ed->pointerExited (mouseAt (*roll, {}, ModifierKeys::leftButtonModifier));
         for (int i = 0; i < 30 * 3; ++i) ed->refresh();
         const bool stays = ed->helpText().startsWith ("Roll new chords");
         for (int i = 0; i < 30 * 2; ++i) ed->refresh();

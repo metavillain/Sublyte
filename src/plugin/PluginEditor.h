@@ -183,10 +183,13 @@ public:
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
     void resized() override;
-    void mouseEnter (const juce::MouseEvent&) override;
-    void mouseExit (const juce::MouseEvent&) override;
-    void mouseDown (const juce::MouseEvent&) override;   // a right-click anywhere: the MIDI menu
-    void mouseUp (const juce::MouseEvent&) override;     // phones: a sideways swipe changes the page
+    // The pointer over the editor and every control on it, each event once
+    // (allMouse, below): the help line follows the pointer, a right-click
+    // opens the MIDI menu, and on phones a sideways swipe changes the page.
+    void pointerEntered (const juce::MouseEvent&);
+    void pointerExited (const juce::MouseEvent&);
+    void pointerDown (const juce::MouseEvent&);   // a right-click anywhere: the MIDI menu
+    void pointerUp (const juce::MouseEvent&);     // phones: a sideways swipe changes the page
     void showLearnMenuFor (juce::Component& control) override;   // a long press on a touch screen
 
     // rules.md "Phones and tablets": where the desktop window does not fit, three
@@ -279,6 +282,21 @@ private:
     int lastChordCount = -1;
     bool lastHostTransport = false;
     juce::String lastLearnMenu;
+
+    // Hands the pointer* functions every mouse event from the editor and its
+    // controls. Not the editor listening to itself: JUCE then gives it its own
+    // events twice, once as the component and once as a listener, and a swipe
+    // that started between two controls turned two pages, skipping Layers.
+    struct AllMouse final : juce::MouseListener
+    {
+        explicit AllMouse (SublyteEditor& e) : editor (e) {}
+        void mouseEnter (const juce::MouseEvent& e) override { editor.pointerEntered (e); }
+        void mouseExit (const juce::MouseEvent& e) override { editor.pointerExited (e); }
+        void mouseDown (const juce::MouseEvent& e) override { editor.pointerDown (e); }
+        void mouseUp (const juce::MouseEvent& e) override { editor.pointerUp (e); }
+        SublyteEditor& editor;
+    };
+    AllMouse allMouse { *this };
 
     // the phone layout (rules.md "Phones and tablets")
     bool phone = false;

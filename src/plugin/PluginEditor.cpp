@@ -1016,7 +1016,7 @@ SublyteEditor::SublyteEditor (SublyteProcessor& p)
         addChildComponent (pageButtons[i]);
     }
 
-    addMouseListener (this, true);
+    addMouseListener (&allMouse, true);   // never (this, true): see AllMouse
 
    #if JUCE_IOS || JUCE_ANDROID
     // the screen decides the size, held sideways; never set size limits, which
@@ -1043,6 +1043,7 @@ SublyteEditor::SublyteEditor (SublyteProcessor& p)
 
 SublyteEditor::~SublyteEditor()
 {
+    removeMouseListener (&allMouse);
     stopTimer();
     setLookAndFeel (nullptr);
 }
@@ -1113,7 +1114,7 @@ void SublyteEditor::showChordMenu (int index)
                         });
 }
 
-void SublyteEditor::mouseEnter (const juce::MouseEvent& e)
+void SublyteEditor::pointerEntered (const juce::MouseEvent& e)
 {
     if (proc.learningTarget().isNotEmpty()) return;   // the line says what to do while learning
     for (auto* c = e.eventComponent; c != nullptr && c != this; c = c->getParentComponent())
@@ -1127,7 +1128,7 @@ void SublyteEditor::mouseEnter (const juce::MouseEvent& e)
         }
 }
 
-void SublyteEditor::mouseExit (const juce::MouseEvent&)
+void SublyteEditor::pointerExited (const juce::MouseEvent&)
 {
     // on a touch screen the touched control's help stays a few seconds (timerCallback)
     if (! touch::screenIsTouch() && proc.learningTarget().isEmpty()) help.setText (defaultHelp(), juce::dontSendNotification);
@@ -1136,7 +1137,7 @@ void SublyteEditor::mouseExit (const juce::MouseEvent&)
 // ---------------------------------------------------------------------------
 // rules.md "MIDI control": right-click a control, then move a knob or press a pad
 
-void SublyteEditor::mouseDown (const juce::MouseEvent& e)
+void SublyteEditor::pointerDown (const juce::MouseEvent& e)
 {
     if (! e.mods.isPopupMenu() || e.eventComponent == nullptr) return;
     // the control itself, or the control a part of it belongs to
@@ -1148,7 +1149,7 @@ void SublyteEditor::mouseDown (const juce::MouseEvent& e)
         }
 }
 
-void SublyteEditor::mouseUp (const juce::MouseEvent& e)
+void SublyteEditor::pointerUp (const juce::MouseEvent& e)
 {
     // rules.md "Phones and tablets": a sideways swipe changes the page, except on
     // a knob or a slider, which it turns
